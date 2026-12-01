@@ -133,3 +133,31 @@ test("袖ぐりの弧長は深さ（直線距離）より長い（カーブし�
   assert.ok(r.armhole.lenPerPiece > r.armhole.depth);
   assert.ok(Math.abs(polyLen(r.armhole.arcPoints) - r.armhole.lenPerPiece) < 1e-9);
 });
+
+// ---- PDFのスケール目安 ----
+const pdf = require("../src/pdf.js");
+const stubPiece = { name: "身頃", count: "×2枚" };
+
+test("型紙ページ（タイル）には5cmチェックと10cm定規が入り、寸法が実寸どおり", () => {
+  const svg = pdf.tileSvg(stubPiece, () => "<g/>", 0, 0, 19, 26.1, "身頃（×2枚）");
+  // SVGの物理サイズ: 幅190mm、高さは型紙261mm＋スケール帯16mm＝277mm
+  assert.ok(svg.includes('width="190.0mm"'), "幅190mm");
+  assert.ok(svg.includes('height="277.0mm"'), "高さ277mm（A4印刷範囲に収まる）");
+  // 5cmチェック四角（width=5cm）
+  assert.ok(/<rect[^>]*width="5" height="0\.85"/.test(svg), "5cmチェック四角がある");
+  // 10cm定規: 長さ10の線と11本の目盛り
+  assert.ok(svg.includes(">10cm</text>"), "10cm定規のラベルがある");
+});
+
+test("狭いページでは定規は省略されるが5cmチェックは残る", () => {
+  const svg = pdf.tileSvg(stubPiece, () => "<g/>", 0, 0, 12.5, 12, "袖（×2枚）");
+  assert.ok(/<rect[^>]*width="5" height="0\.85"/.test(svg), "5cmチェックはある");
+  assert.ok(!svg.includes(">10cm</text>"), "定規は省略");
+  assert.ok(svg.includes('height="136.0mm"'), "高さ=型紙120mm＋帯16mm");
+});
+
+test("表紙にも5cmチェックがある", () => {
+  const r = computePattern({ ...M, seamOn: true, seamAllowance: 0.7 });
+  const svg = pdf.coverSvg(r);
+  assert.ok(/<rect[^>]*width="5" height="1"/.test(svg), "表紙の5cmチェック");
+});

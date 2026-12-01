@@ -112,7 +112,7 @@
     els.pdfStatus.textContent = "PDFを作成しています…";
     try {
       await window.NuiPdf.downloadPdf(render(), pieceGroup);
-      els.pdfStatus.textContent = "PDFをダウンロードしました。印刷は「実際のサイズ／100％」で、1ページ目の5cmチェックを定規で確かめてください。";
+      els.pdfStatus.textContent = "PDFをダウンロードしました。印刷は「実際のサイズ／100％」で、各ページ下部の5cmチェックを定規で確かめてください。";
     } catch (e) {
       els.pdfStatus.textContent = "PDFの作成に失敗しました。SVGをダウンロードして印刷しても同じ実寸で出せます。";
     } finally { btn.disabled = false; }
