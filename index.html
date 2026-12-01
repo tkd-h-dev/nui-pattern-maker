@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ぬいぐるみ用Tシャツ型紙メーカー</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{ --ink:#2b2b2b; --muted:#5b6c61; --panel:#f4f7f4; --accent:#2e5e4e; }
+  body{ font-family:sans-serif; color:var(--ink); margin:0; padding:20px; background:#fff; }
+  main{ max-width:980px; margin:0 auto; }
+  h1{ font-size:22px; } .lead{ color:var(--muted); line-height:1.7; }
+  .grid{ display:grid; grid-template-columns:300px 1fr; gap:20px; }
+  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
+  .card{ background:var(--panel); border-radius:12px; padding:16px; }
+  label{ display:block; font-size:14px; margin:10px 0 4px; }
+  label .hint{ color:var(--muted); font-size:12px; }
+  input[type=number]{ width:100%; box-sizing:border-box; padding:8px; font-size:16px; border:1px solid #cbd5cd; border-radius:8px; }
+  .row{ display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  button{ padding:9px 14px; border-radius:9px; border:1px solid #cbd5cd; background:#fff; cursor:pointer; font-size:14px; }
+  button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  button[aria-pressed=true]{ background:var(--accent); color:#fff; }
+  table{ border-collapse:collapse; font-size:14px; } td,th{ padding:4px 10px 4px 0; text-align:left; }
+  .warn{ color:#a33; font-size:13px; } #preview{ background:#fff; border:1px solid #e3e9e3; border-radius:12px; padding:8px; }
+  svg{ max-width:100%; height:auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ぬいぐるみ用Tシャツ型紙メーカー</h1>
+  <p class="lead">寸法を入力すると実寸の型紙を作ります。身頃は<strong>前・後 同形</strong>（ぬいは前後で体型が変わらないため）、袖は肩で分ける別袖（セットイン）です。袖ぐりは<strong>身体の中心側へ凹んだカーブ</strong>で、袖山の長さは袖ぐり1周と一致させています。</p>
+  <div class="grid">
+    <section class="card">
+      <div class="row" role="group" aria-label="サイズプリセット">
+        <button type="button" data-preset="s">S</button>
+        <button type="button" data-preset="m" aria-pressed="true">M</button>
+        <button type="button" data-preset="l">L</button>
+      </div>
+      <label for="inChest">胴回り <span class="hint">cm</span></label><input id="inChest" type="number" step="0.5" value="32">
+      <label for="inLength">着丈 <span class="hint">cm</span></label><input id="inLength" type="number" step="0.5" value="11">
+      <label for="inNeck">首回り <span class="hint">cm</span></label><input id="inNeck" type="number" step="0.5" value="20">
+      <label for="inArm">腕回り <span class="hint">cm</span></label><input id="inArm" type="number" step="0.5" value="11">
+      <label for="inSleeve">袖丈 <span class="hint">袖山頂点から袖口まで・cm</span></label><input id="inSleeve" type="number" step="0.5" value="6">
+      <label for="inEase">ゆとり <span class="hint">%</span></label><input id="inEase" type="number" step="1" value="10">
+      <label for="inSeam">縫い代 <span class="hint">cm</span></label><input id="inSeam" type="number" step="0.1" value="0.7">
+      <div class="row">
+        <button type="button" id="btnSeam" aria-pressed="true">縫い代あり</button>
+      </div>
+      <div class="row">
+        <button type="button" class="primary" id="btnPdf">実寸PDFをダウンロード（A4）</button>
+        <button type="button" id="btnSvg">SVGをダウンロード</button>
+      </div>
+      <p id="pdfStatus" style="font-size:13px;color:var(--muted)"></p>
+    </section>
+    <section>
+      <div id="preview"></div>
+      <div id="specs"></div>
+      <div id="warnings" class="warn"></div>
+    </section>
+  </div>
+</main>
+<script src="src/pattern.js"></script>
+<script src="src/pdf.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+/**
+ * 画面表示・SVG描画・ダウンロード配線。
+ * 型紙の計算は src/pattern.js（window.NuiPattern）に任せ、ここは表示だけを行う。
+ */
+"use strict";
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    chest: $("inChest"), length: $("inLength"), neck: $("inNeck"), arm: $("inArm"),
+    sleeve: $("inSleeve"), ease: $("inEase"), seam: $("inSeam"),
+    preview: $("preview"), specs: $("specs"), warnings: $("warnings"),
+    pdfStatus: $("pdfStatus"), btnSeam: $("btnSeam"),
+  };
+  let seamOn = true;
+  const PRESETS = {
+    s: { chest: 24, length: 8, neck: 16, arm: 8, sleeve: 4.5 },
+    m: { chest: 32, length: 11, neck: 20, arm: 11, sleeve: 6 },
+    l: { chest: 44, length: 15, neck: 26, arm: 14, sleeve: 8.5 },
+  };
+  const num = (el, d) => { const v = parseFloat(el.value); return Number.isFinite(v) ? v : d; };
+  const fmt = (v, n = 1) => v.toFixed(n);
+
+  function readInputs() {
+    return {
+      chest: num(els.chest, 32), length: num(els.length, 11), neck: num(els.neck, 20),
+      arm: num(els.arm, 11), sleeveLength: num(els.sleeve, 6),
+      easePct: num(els.ease, 10), seamAllowance: num(els.seam, 0.7), seamOn,
+    };
+  }
+
+  const INK = "#2b2b2b", SEW = "#bc4630";
+  function ptsToPath(pts, close) {
+    return pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(3) + "," + p.y.toFixed(3)).join("") + (close ? "Z" : "");
+  }
+  /** 1パーツ分のSVG（実線=裁ち切り線、赤破線=仕上がり線、●=合印、線=布目） */
+  function pieceGroup(p) {
+    let s = "";
+    const outer = p.cutPts || p.pts;
+    s += `<path d="${ptsToPath(outer, true)}" fill="${p.fill}" stroke="${INK}" stroke-width="0.07" stroke-linejoin="round"/>`;
+    if (p.cutPts) s += `<path d="${ptsToPath(p.pts, true)}" fill="none" stroke="${SEW}" stroke-width="0.055" stroke-dasharray="0.42,0.26" stroke-linejoin="round"/>`;
+    s += `<line x1="${p.grainX}" y1="${p.grainY0}" x2="${p.grainX}" y2="${p.grainY1}" stroke="${INK}" stroke-width="0.045" opacity="0.55"/>`;
+    for (const n of p.notches || []) s += `<circle cx="${n.x}" cy="${n.y}" r="0.16" fill="${SEW}"/>`;
+    s += `<text x="${p.bbF.x0 + p.bbF.w / 2}" y="${p.labelY}" font-size="0.62" text-anchor="middle" fill="${INK}">${p.name}（${p.count}）</text>`;
+    return s;
+  }
+
+  /** パーツを横に並べたレイアウト（単位cm） */
+  function layout(r) {
+    let x = 0, h = 0;
+    const pos = r.pieces.map((p) => {
+      const it = { p, tx: x - p.bb.x0, ty: -p.bb.y0 };
+      x += p.bb.w + 1.2; h = Math.max(h, p.bb.h);
+      return it;
+    });
+    return { pos, w: x - 1.2, h };
+  }
+
+  function fullSvg(r, realSize) {
+    const lay = layout(r), pad = 0.8;
+    const w = lay.w + pad * 2, h = lay.h + pad * 2 + 2.2;
+    const sizeAttrs = realSize ? ` width="${(w * 10).toFixed(1)}mm" height="${(h * 10).toFixed(1)}mm"` : "";
+    let s = `<svg xmlns="http://www.w3.org/2000/svg"${sizeAttrs} viewBox="0 0 ${w.toFixed(2)} ${h.toFixed(2)}" font-family="sans-serif">`;
+    s += `<rect x="0" y="0" width="100%" height="100%" fill="#ffffff"/>`;
+    for (const it of lay.pos) s += `<g transform="translate(${(it.tx + pad).toFixed(2)},${(it.ty + pad).toFixed(2)})">${pieceGroup(it.p)}</g>`;
+    const cy = lay.h + pad * 2 + 0.4;
+    s += `<g><rect x="${pad}" y="${cy.toFixed(2)}" width="5" height="0.9" fill="none" stroke="${INK}" stroke-width="0.05"/>` +
+      `<text x="${pad + 5.3}" y="${(cy + 0.68).toFixed(2)}" font-size="0.55" fill="${INK}">実寸チェック：この四角の横幅が5cmなら正しい縮尺です</text></g>`;
+    return s + "</svg>";
+  }
+
+  function render() {
+    const r = window.NuiPattern.computePattern(readInputs());
+    els.preview.innerHTML = fullSvg(r, false);
+    els.specs.innerHTML =
+      `<table>
+        <tr><th>出来上がり胴回り</th><td>${fmt(r.Be)} cm</td><th>袖ぐり深さ</th><td>${fmt(r.armhole.depth)} cm</td></tr>
+        <tr><th>袖ぐりの凹み（中心側へ）</th><td>${fmt(r.armhole.scoop)} cm</td><th>袖山の高さ</th><td>${fmt(r.sleeve.capHeight)} cm</td></tr>
+        <tr><th>袖ぐり1周 ⇔ 袖山</th><td colspan="3">${fmt(r.lengths.armholeLoop, 2)} cm ⇔ ${fmt(r.lengths.sleeveCap, 2)} cm（差 ${fmt(r.lengths.capDiff, 2)} cm）</td></tr>
+      </table>`;
+    els.warnings.innerHTML = r.warnings.map((w) => `<p>${w}</p>`).join("");
+    return r;
+  }
+
+  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.seam]) {
+    el.addEventListener("input", render);
+  }
+  els.btnSeam.addEventListener("click", () => {
+    seamOn = !seamOn;
+    els.btnSeam.setAttribute("aria-pressed", String(seamOn));
+    els.btnSeam.textContent = seamOn ? "縫い代あり" : "縫い代なし";
+    render();
+  });
+  document.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = PRESETS[btn.dataset.preset];
+      els.chest.value = p.chest; els.length.value = p.length; els.neck.value = p.neck;
+      els.arm.value = p.arm; els.sleeve.value = p.sleeve;
+      document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      render();
+    });
+  });
+  $("btnSvg").addEventListener("click", () => {
+    const blob = new Blob([fullSvg(render(), true)], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "nuigurumi-tshirt-pattern.svg"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  });
+  $("btnPdf").addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    els.pdfStatus.textContent = "PDFを作成しています…";
+    try {
+      await window.NuiPdf.downloadPdf(render(), pieceGroup);
+      els.pdfStatus.textContent = "PDFをダウンロードしました。印刷は「実際のサイズ／100％」で、1ページ目の5cmチェックを定規で確かめてください。";
+    } catch (e) {
+      els.pdfStatus.textContent = "PDFの作成に失敗しました。SVGをダウンロードして印刷しても同じ実寸で出せます。";
+    } finally { btn.disabled = false; }
+  });
+
+  window.NuiRender = { pieceGroup, layout, fullSvg };
+  render();
+})();
