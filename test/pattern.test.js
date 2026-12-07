@@ -180,3 +180,15 @@ test("寸法入力は身体の上からの順（首回り→胴回り→腕回�
   assert.ok(order.every((i) => i >= 0), "入力欄が見つからない");
   assert.ok(order.every((v, i) => i === 0 || v > order[i - 1]), `入力順が身体の順になっていない: ${order}`);
 });
+
+test("基準サイズはユーザーのぬいの実寸（2026-12-08）で、長さが一致する", () => {
+  const { DEFAULTS } = require("../src/pattern.js");
+  assert.equal(DEFAULTS.chest, 28.5);
+  assert.equal(DEFAULTS.length, 6);
+  assert.equal(DEFAULTS.neck, 20);
+  assert.equal(DEFAULTS.arm, 8);
+  assert.equal(DEFAULTS.sleeveLength, 3);
+  const r = computePattern({}); // 既定値=基準サイズ
+  assert.ok(r.lengths.capDiff < 0.01, "袖山と袖ぐり1周の長さが合っていない");
+  assert.ok(r.armhole.loopLen >= r.Ws, "袖ぐり1周が袖幅未満（腕が通らない）");
+});

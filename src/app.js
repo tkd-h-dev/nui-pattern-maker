@@ -14,7 +14,7 @@
   let seamOn = true;
   const PRESETS = {
     s: { chest: 24, length: 8, neck: 16, arm: 8, sleeve: 4.5 },
-    m: { chest: 32, length: 11, neck: 20, arm: 11, sleeve: 6 },
+    m: { chest: 28.5, length: 6, neck: 20, arm: 8, sleeve: 3 }, // 基準 = ユーザーのぬいの実寸（2026-12-08）
     l: { chest: 44, length: 15, neck: 26, arm: 14, sleeve: 8.5 },
   };
   const num = (el, d) => { const v = parseFloat(el.value); return Number.isFinite(v) ? v : d; };
@@ -22,8 +22,8 @@
 
   function readInputs() {
     return {
-      chest: num(els.chest, 32), length: num(els.length, 11), neck: num(els.neck, 20),
-      arm: num(els.arm, 11), sleeveLength: num(els.sleeve, 6),
+      chest: num(els.chest, 28.5), length: num(els.length, 6), neck: num(els.neck, 20),
+      arm: num(els.arm, 8), sleeveLength: num(els.sleeve, 3),
       easePct: num(els.ease, 10), seamAllowance: num(els.seam, 0.7), seamOn,
     };
   }

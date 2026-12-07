@@ -160,11 +160,12 @@ function solveCapHeight(width, target, tol = 0.005) {
 
 /* ---------- 型紙計算 ---------- */
 const DEFAULTS = {
-  chest: 32,        // 胴回り
-  length: 11,       // 着丈
+  // 基準サイズ = ユーザーのぬいの実寸（2026-12-08）
+  chest: 28.5,      // 胴回り
+  length: 6,        // 着丈
   neck: 20,         // 首回り
-  arm: 11,          // 腕回り
-  sleeveLength: 6,  // 袖丈（袖山頂点から袖口まで）
+  arm: 8,           // 腕回り
+  sleeveLength: 3,  // 袖丈（袖山頂点から袖口まで）
   easePct: 10,      // ゆとり %
   seamAllowance: 0.7,
   seamOn: true,
