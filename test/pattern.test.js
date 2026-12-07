@@ -161,3 +161,22 @@ test("表紙にも5cmチェックがある", () => {
   const svg = pdf.coverSvg(r);
   assert.ok(/<rect[^>]*width="5" height="1"/.test(svg), "表紙の5cmチェック");
 });
+
+test("袖ぐりはゆるやかなカーブ（くびれ過ぎない）", () => {
+  const r = computePattern(M);
+  // 凹みは腕回り（ゆとり後）の10%程度まで（以前の24%では身頃がくびれて袖が付かない）
+  assert.ok(r.armhole.scoop <= r.Ae * 0.101, `凹み ${r.armhole.scoop} が深すぎる`);
+  // 袖ぐり中央の高さでの身頃幅が、元の幅の85%以上残る
+  assert.ok(r.Wb - 2 * r.armhole.scoop >= r.Wb * 0.85, "身頃がくびれ過ぎている");
+  // それでも袖ぐり1周は袖幅以上あり、袖山と長さが一致する
+  assert.ok(r.armhole.loopLen >= r.Ws, "袖ぐり1周が袖幅未満");
+  assert.ok(r.lengths.capDiff < 0.01, "袖山と袖ぐり1周の長さが合っていない");
+});
+
+test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {
+  const fs = require("fs");
+  const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  const order = ["inNeck", "inChest", "inArm", "inLength", "inSleeve"].map((id) => html.indexOf(`id="${id}"`));
+  assert.ok(order.every((i) => i >= 0), "入力欄が見つからない");
+  assert.ok(order.every((v, i) => i === 0 || v > order[i - 1]), `入力順が身体の順になっていない: ${order}`);
+});
