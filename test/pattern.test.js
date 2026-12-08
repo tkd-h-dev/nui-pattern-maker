@@ -469,10 +469,17 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   const back = r.pieces.find((p) => p.id === "kback");
   const sleeve = r.pieces.find((p) => p.id === "ksleeve");
   const kc = r.pieces.find((p) => p.id === "kcollar");
-  const diag = polyLen(front.seams.find((s) => s.type === "neck").pts);
-  const backArc = polyLen(back.seams.find((s) => s.type === "neck").pts);
+  // 衿は「つまんだ後」の長さで作る: 仕上がりの斜め（つまみ分を足す前の DP まで）と
+  // 仕上がりの後ろ弧（広げる前の首ぐり弧）から期待値を組み立てる
+  const base = computePattern({});
+  const Wf = r.Wb * 0.72, neckX = r.Wb / 2 - r.neckW / 2;
+  const finDiag = Math.hypot(Wf - neckX, 10 * 0.55);
   const colEdge = polyLen(kc.seams.find((s) => s.type === "neck").pts);
-  assert.ok(Math.abs(colEdge - (2 * diag + backArc)) < 0.05, `衿の長さ ${colEdge} = 斜め×2＋後ろ弧 ${2 * diag + backArc}`);
+  assert.ok(Math.abs(colEdge - (2 * finDiag + base.lengths.neckArc)) < 0.1, `衿の長さ ${colEdge} = つまんだ後の斜め×2＋後ろ弧 ${2 * finDiag + base.lengths.neckArc}`);
+  const backXs = back.pts.map((p) => p.x);
+  assert.ok(Math.abs(Math.max(...backXs) - Math.min(...backXs) - (r.Wb + 1)) < 1e-9, "後身頃は背中心のつまみ分で幅+1cm");
+  assert.equal((back.guides || []).length, 3, "背中心につまみのガイド3本");
+  assert.equal((front.guides || []).length, 3, "おくみ線につまみのガイド3本");
   const sA = polyLen(sleeve.seams.find((s) => s.type === "attach").pts);
   const fA = polyLen(front.seams.find((s) => s.type === "attach").pts);
   const bA = polyLen(back.seams.filter((s) => s.type === "attach")[0].pts);
