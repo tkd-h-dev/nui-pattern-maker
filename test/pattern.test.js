@@ -485,9 +485,14 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   assert.ok(Math.abs(fSh - bSh) < 1e-9, "肩線が前後で一致");
   assert.ok(sleeve.fold, "袖に輪（折り）がある");
   assert.ok(r.pieces.every((p) => !p.seams.some((s) => s.type === "raglan")), "ラグラン線はない");
+  const direct = computePattern({ garment: "kimono", length: 10, kimonoSleeveLength: 6 });
+  const directSleeve = direct.pieces.find((p) => p.id === "ksleeve");
+  const directXs = directSleeve.pts.map((p) => p.x);
+  assert.ok(Math.abs(Math.max(...directXs) - Math.min(...directXs) - 6) < 1e-9, "袖の長さを変えると袖の横幅がその長さになる");
+  assert.ok(Math.abs(direct.kimono.yuki - (direct.Wb / 2 + 6)) < 1e-9, "裄丈は身頃の半幅＋袖の長さで表示する");
   const fs = require("fs");
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
-  assert.ok(html.includes('data-garment="kimono"') && html.includes('id="inYuki"') && html.includes('id="inSleeveDrop"'), "画面に着物ボタンと着物用寸法がある");
+  assert.ok(html.includes('data-garment="kimono"') && html.includes('id="inKimonoSleeve"') && html.includes('id="inSleeveDrop"'), "画面に着物ボタンと着物用寸法がある");
 });
 
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {

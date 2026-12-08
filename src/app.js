@@ -12,7 +12,7 @@
     neckDepthF: $("inNeckDepthF"), neckDepthB: $("inNeckDepthB"),
     neckRoundF: $("inNeckRoundF"), neckRoundB: $("inNeckRoundB"),
     skirtLen: $("inSkirtLen"), gather: $("inGather"), collarW: $("inCollarW"),
-    yuki: $("inYuki"), sleeveDrop: $("inSleeveDrop"),
+    kimonoSleeve: $("inKimonoSleeve"), sleeveDrop: $("inSleeveDrop"),
     preview: $("preview"), specs: $("specs"), warnings: $("warnings"),
     pdfStatus: $("pdfStatus"), btnSeam: $("btnSeam"),
   };
@@ -38,7 +38,7 @@
       neckRoundnessF: num(els.neckRoundF, 0), neckRoundnessB: num(els.neckRoundB, 0),
       garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 1.5), circleAngle,
       collar, collarWidth: num(els.collarW, 1.8),
-      yuki: num(els.yuki, 12), sleeveDrop: num(els.sleeveDrop, 5),
+      kimonoSleeveLength: num(els.kimonoSleeve, 4.2), sleeveDrop: num(els.sleeveDrop, 5),
     };
   }
 
@@ -100,14 +100,14 @@
 
   function render() {
     // 種類に応じて関係する入力だけ見せる（スカート丈はワンピース時、倍率はギャザー時、
-    // 広がりはサーキュラー時、裄丈と袂丈は着物時。着物では袖丈と衿セレクタを隠す）
+    // 広がりはサーキュラー時、袖の長さと袂の長さは着物時。着物では通常の袖丈と衿セレクタを隠す）
     const kimono = garment === "kimono";
     $("fldSkirtLen").style.display = garment === "tshirt" || kimono ? "none" : "";
     $("fldGather").style.display = garment === "gather" ? "" : "none";
     $("fldAngle").style.display = garment === "circle" ? "" : "none";
     $("fldSleeve").style.display = kimono ? "none" : "";
     $("fldCollar").style.display = kimono ? "none" : "";
-    $("fldYuki").style.display = kimono ? "" : "none";
+    $("fldKimonoSleeve").style.display = kimono ? "" : "none";
     $("fldSleeveDrop").style.display = kimono ? "" : "none";
     const r = window.NuiPattern.computePattern(readInputs());
     els.preview.innerHTML = fullSvg(r, false);
@@ -116,7 +116,7 @@
         <tr><th>出来上がり胴回り</th><td>${fmt(r.Be)} cm</td><th>脇の深さ（首元→脇）</th><td>${fmt(r.raglan.depth)} cm</td></tr>
         <tr><th>首ぐり幅（前後共通）</th><td>${fmt(r.neckW)} cm</td><th>首ぐり深さ</th><td>前 ${fmt(r.neckDF)} cm ／ 後ろ ${fmt(r.neckDB)} cm</td></tr>
         <tr><th>袖の付け根幅</th><td>${fmt(r.Ws)} cm</td><th>袖口幅</th><td>${fmt(r.sleeve.cuffWidth)} cm</td></tr>
-        ${r.kimono ? `<tr><th>着物</th><td colspan="3">裄丈 ${fmt(r.kimono.yuki)} cm・袖幅 ${fmt(r.kimono.sleeveWidth)} cm・袂丈 ${fmt(r.kimono.sleeveDrop)} cm・袖付け ${fmt(r.kimono.attach)} cm・衿の長さ ${fmt(r.kimono.collarLen)} cm（仕上がり幅 ${fmt(r.kimono.collarWidth)} cm）。合わせは前身頃の合わせ目（●印）の位置に小さなマジックテープかスナップを付けると安定します</td></tr>`
+        ${r.kimono ? `<tr><th>着物</th><td colspan="3">袖の長さ ${fmt(r.kimono.sleeveLength)} cm（裄丈 ${fmt(r.kimono.yuki)} cm）・袂の長さ ${fmt(r.kimono.sleeveDrop)} cm・袖付け ${fmt(r.kimono.attach)} cm・衿の長さ ${fmt(r.kimono.collarLen)} cm（仕上がり幅 ${fmt(r.kimono.collarWidth)} cm）。合わせは前身頃の合わせ目（●印）の位置に小さなマジックテープかスナップを付けると安定します</td></tr>`
         : `<tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
         <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>`}
         ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "広がり／スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `${r.skirt.angleDeg}°・半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）・型紙は半分（輪）`}</td></tr>` : ""}
@@ -128,7 +128,7 @@
     return r;
   }
 
-  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.easeArm, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather, els.collarW, els.yuki, els.sleeveDrop]) {
+  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.easeArm, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather, els.collarW, els.kimonoSleeve, els.sleeveDrop]) {
     el.addEventListener("input", render);
   }
   document.querySelectorAll("[data-collar]").forEach((btn) => {
@@ -187,7 +187,7 @@
       neckRoundF: els.neckRoundF.value, neckRoundB: els.neckRoundB.value,
       skirtLen: els.skirtLen.value, gather: els.gather.value,
       garment, circleAngle, seamOn, collar, collarWidth: els.collarW.value,
-      yuki: els.yuki.value, sleeveDrop: els.sleeveDrop.value,
+      kimonoSleeveLength: els.kimonoSleeve.value, sleeveDrop: els.sleeveDrop.value,
     };
   }
   function applySettings(s) {
@@ -200,7 +200,14 @@
     set(els.neckRoundF, s.neckRoundF); set(els.neckRoundB, s.neckRoundB);
     set(els.skirtLen, s.skirtLen); set(els.gather, s.gather);
     set(els.collarW, s.collarWidth);
-    set(els.yuki, s.yuki); set(els.sleeveDrop, s.sleeveDrop);
+    set(els.kimonoSleeve, s.kimonoSleeveLength);
+    if ((s.kimonoSleeveLength === undefined || s.kimonoSleeveLength === null || s.kimonoSleeveLength === "") && s.yuki !== undefined) {
+      // 旧形式の保存（裄丈）からは、脇から袖口までの長さへ換算する
+      const halfBody = (parseFloat(els.chest.value) * (1 + parseFloat(els.ease.value) / 100)) / 4;
+      const converted = parseFloat(s.yuki) - halfBody;
+      if (Number.isFinite(converted)) els.kimonoSleeve.value = Math.max(1, converted).toFixed(1);
+    }
+    set(els.sleeveDrop, s.sleeveDrop);
     if (s.collar) collar = s.collar;
     if (s.garment) garment = s.garment;
     if (s.circleAngle) circleAngle = s.circleAngle;

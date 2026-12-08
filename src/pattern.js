@@ -115,7 +115,8 @@ const DEFAULTS = {
   sleeveTopWidth: 1.0,    // 袖の上辺（首側）の幅 cm。小さいほど首元に集まる
   velcroOverlap: 1.5,     // 後身頃の重なり代の幅（左右が重なる帯の幅）cm。マジックテープ用
   garment: "tshirt",      // "tshirt" | "gather"（ワンピース＋ギャザー）| "circle"（ワンピース＋サーキュラー）| "kimono"（着物・前で重ねて留める）
-  yuki: 12,               // 裄丈 cm（着物用: 首の後ろ中心から袖口まで）
+  yuki: 12,               // 裄丈 cm（着物用: 首の後ろ中心から袖口まで。袖の長さ未指定時の換算用）
+  kimonoSleeveLength: null, // 袖の長さ cm（着物用: 脇から袖口まで。指定時は裄丈より優先）
   sleeveDrop: 5,          // 袖丈（袂の長さ）cm（着物用: 肩から袂の下まで）
   skirtLength: 6,         // スカート丈 cm（ウエストから裾まで）
   gatherRatio: 1.5,       // ギャザー倍率（スカートの布幅 = ウエスト周り × この倍率）
@@ -370,12 +371,16 @@ function computePattern(input = {}) {
      袖は身頃の脇の上部（袖付け）に付ける。おくみは付けない簡略版。 */
   let kimonoInfo = null;
   if (o.garment === "kimono") {
-    const yuki = clamp(o.yuki, 6, 60);
-    const sd = clamp(o.sleeveDrop, 2.5, 20); // 袖丈（袂の長さ）
-    const sw = yuki - Wb / 2; // 袖幅 = 裄 −（中心から脇まで）
+    const sd = clamp(o.sleeveDrop, 2.5, 20); // 袂の長さ（肩から袂の下まで）
+    // 袖の横方向は「脇から袖口までの長さ」を直接指定できるようにする。
+    // 未指定の場合だけ、従来どおり裄丈から身頃の半幅を差し引いて求める。
+    const sw = Number.isFinite(o.kimonoSleeveLength)
+      ? clamp(o.kimonoSleeveLength, 1, 30)
+      : clamp(o.yuki, 6, 60) - Wb / 2;
+    const yuki = Wb / 2 + sw; // 表示用: 首の後ろ中心から袖口までの裄丈
     let AH = clamp(Ae * 0.55, 1.5, Math.max(sd - 0.3, 1.2)); // 袖付けの長さ（脇の上部）
     AH = Math.min(AH, L - 1.2);
-    if (sw < 2) warnings.push("裄丈に対して身幅が広く、袖幅がほとんど取れません。裄丈を長くしてください。");
+    if (sw < 2) warnings.push("袖の長さが短く、袖口がほとんど取れません。袖の長さを長くしてください。");
     if (2 * sd < Ae) warnings.push("袂の筒（袖丈×2）が腕回りより細くなります。袖丈（袂）を長くすると腕が通ります。");
     const neckX = Wb / 2 - neckA; // 脇から首元までの距離（肩線の長さ。前後で一致）
     const Wf = Wb * 0.72; // 前身頃の幅（打ち合わせの深さを含む）
@@ -456,7 +461,7 @@ function computePattern(input = {}) {
       guides: [{ x1: 0, y1: cwK, x2: Lc, y2: cwK }], // 折り線
       notches: [{ x: diagLen + backArcLen / 2, y: 0 }], // 後ろ中心の目安
     });
-    kimonoInfo = { yuki, sleeveWidth: sw, sleeveDrop: sd, attach: AH, collarLen: Lc, collarWidth: cwK };
+    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AH, collarLen: Lc, collarWidth: cwK };
   }
 
   /* --- ワンピース（スカートを付ける場合） ---
