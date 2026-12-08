@@ -116,7 +116,7 @@ const DEFAULTS = {
   velcroOverlap: 1.5,     // 後身頃の重なり代の幅（左右が重なる帯の幅）cm。マジックテープ用
   garment: "tshirt",      // "tshirt" | "gather"（ワンピース＋ギャザースカート）| "circle"（ワンピース＋サーキュラースカート）
   skirtLength: 6,         // スカート丈 cm（ウエストから裾まで）
-  gatherRatio: 2,         // ギャザー倍率（スカートの布幅 = ウエスト周り × この倍率）
+  gatherRatio: 1.5,       // ギャザー倍率（スカートの布幅 = ウエスト周り × この倍率）
   circleAngle: 360,       // サーキュラースカートの広がり角度（度）: 360=全円 270=3/4円 180=半円 90=1/4円
   collar: "none",         // 衿: "none" | "round"（丸衿）| "regular"（レギュラーカラー）
   collarWidth: 1.8,       // 衿の幅 cm（丸衿=衿幅、レギュラー=台衿＋上衿の合計）

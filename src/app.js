@@ -35,7 +35,7 @@
       neckDepthAdj: num(els.neckDepth, 0), neckRoundness: num(els.neckRound, 0.35),
       neckDepthAdjF: num(els.neckDepthF, 0), neckDepthAdjB: num(els.neckDepthB, 0),
       neckRoundnessF: num(els.neckRoundF, 0), neckRoundnessB: num(els.neckRoundB, 0),
-      garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 2), circleAngle,
+      garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 1.5), circleAngle,
       collar, collarWidth: num(els.collarW, 1.8),
     };
   }
@@ -97,6 +97,10 @@
   }
 
   function render() {
+    // 種類に応じて関係する入力だけ見せる（スカート丈はワンピース時、倍率はギャザー時、広がりはサーキュラー時）
+    $("fldSkirtLen").style.display = garment === "tshirt" ? "none" : "";
+    $("fldGather").style.display = garment === "gather" ? "" : "none";
+    $("fldAngle").style.display = garment === "circle" ? "" : "none";
     const r = window.NuiPattern.computePattern(readInputs());
     els.preview.innerHTML = fullSvg(r, false);
     els.specs.innerHTML =
