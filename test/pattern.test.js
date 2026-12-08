@@ -75,9 +75,36 @@ test("衿ぐり1周（身頃の首ぐり弧×2＋袖の上辺×2）が首回り�
   }
 });
 
+test("衿の両端が尖らない（首ぐりとラグラン線の角が鈍角）", () => {
+  const r = computePattern(M);
+  const front = r.pieces.find((p) => p.id === "body");
+  const corner = { x: r.Wb / 2 + r.neckW / 2, y: 0 }; // 右の首ぐりの端
+  const idx = front.pts.findIndex((p) => Math.abs(p.x - corner.x) < 1e-9 && Math.abs(p.y) < 1e-9);
+  assert.ok(idx >= 0, "首ぐりの端の点が輪郭にない");
+  const n = front.pts.length;
+  const prev = front.pts[(idx - 1 + n) % n], next = front.pts[(idx + 1) % n];
+  const v1 = { x: prev.x - corner.x, y: prev.y - corner.y };
+  const v2 = { x: next.x - corner.x, y: next.y - corner.y };
+  const cos = (v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y));
+  const angle = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+  assert.ok(angle > 75, `衿の端の角が ${angle.toFixed(0)}° で尖っている`);
+});
+
+test("裁ち切り線が尖らない（縫い代の角が突き出しすぎない）", () => {
+  const r = computePattern(M);
+  for (const p of r.pieces) {
+    assert.equal(p.cutPts.length, p.pts.length);
+    p.pts.forEach((pt, i) => {
+      const d = Math.hypot(p.cutPts[i].x - pt.x, p.cutPts[i].y - pt.y);
+      // 直角の角でも縫い代×√2≈1.41倍は出る。尖った角（旧・衿の端）では2倍を超えた
+      assert.ok(d <= 0.7 * 1.6, `${p.name} の裁ち切り線が ${d.toFixed(2)}cm 突き出している`);
+    });
+  }
+});
+
 test("首ぐりが開きすぎない（幅・深さの上限）", () => {
   const r = computePattern({}); // 基準サイズ
-  assert.ok(r.neckW <= r.Wb * 0.56, `首ぐり幅 ${r.neckW} が身頃幅 ${r.Wb} に対して広すぎる`);
+  assert.ok(r.neckW <= r.Wb * 0.58, `首ぐり幅 ${r.neckW} が身頃幅 ${r.Wb} に対して広すぎる`); // ベジェ版は半楕円版より約0.25cm広い
   assert.ok(r.neckD <= r.neckW * 0.21, `首ぐり深さ ${r.neckD} が深すぎる`);
 });
 

@@ -132,12 +132,35 @@ function computePattern(input = {}) {
      首幅の半分 neckA を解く（袖の上辺の分を差し引かないと衿が開きすぎる） */
   const neckArcTarget = Ne / 2 - o.sleeveTopWidth;
   const neckDepthOf = (a) => a * o.neckDepthRatio * 2; // 深さ = 幅(2a) × 比率
+  /* 首ぐりの曲線は左右2本の3次ベジェ。
+     半楕円だと端の接線が真下を向き、なだらかなラグラン線と鋭角にぶつかって
+     衿の両端が尖る（縫い代の裁ち切り線はさらに尖って見える）。
+     制御点を内側に置いて端の接線を斜め（約47°）にし、角を柔らかくする（2026-12-08 修正）。
+     接線を斜めにすると弧は半楕円より少し短くなるため、同じ衿ぐり1周でも
+     首幅は半楕円版より約0.25cm広くなる（深さはほぼ同じ）。 */
+  const cubicBez = (p0, c1, c2, p1, n) => {
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, u = 1 - t;
+      pts.push({
+        x: u * u * u * p0.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p1.x,
+        y: u * u * u * p0.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * p1.y,
+      });
+    }
+    return pts;
+  };
+  const neckCurveOf = (a) => {
+    const d = neckDepthOf(a), k = 0.35; // 制御点の内側への寄せ具合（端の接線の角度を決める）
+    const left = cubicBez({ x: cx - a, y: 0 }, { x: cx - a + k * a, y: d * 0.95 }, { x: cx - k * a, y: d }, { x: cx, y: d }, 16);
+    const right = cubicBez({ x: cx, y: d }, { x: cx + k * a, y: d }, { x: cx + a - k * a, y: d * 0.95 }, { x: cx + a, y: 0 }, 16);
+    return left.concat(right.slice(1));
+  };
   let neckA = Ne / 4;
   {
     let lo = 0.5, hi = Ne;
     for (let i = 0; i < 60; i++) {
       const mid = (lo + hi) / 2;
-      if (halfEllipseLen(mid, neckDepthOf(mid)) < neckArcTarget) lo = mid; else hi = mid;
+      if (polyLen(neckCurveOf(mid)) < neckArcTarget) lo = mid; else hi = mid;
     }
     neckA = (lo + hi) / 2;
   }
@@ -146,7 +169,7 @@ function computePattern(input = {}) {
   if (neckA > maxA) { neckA = Math.max(maxA, 1.2); neckClamped = true; }
   const neckW = neckA * 2, neckD = neckDepthOf(neckA);
   if (neckClamped) warnings.push("首回りが大きいため、ラグラン線の余地を確保できるよう首ぐりを少し狭く調整しました。");
-  const neckArc = ellipseArc(cx, 0, neckA, neckD, Math.PI, 0, 24); // 首ぐり（左→右、下へ膨らんで戻る）
+  const neckArc = neckCurveOf(neckA); // 首ぐり（左→右、下へ膨らんで戻る）
   const neckArcLen = polyLen(neckArc);
 
   /* ラグラン線:
@@ -188,7 +211,16 @@ function computePattern(input = {}) {
      幅 velcroOverlap の帯で重なる。その帯にマジックテープを付ける。
      右半分は左半分の鏡像なので、型紙としては左右対称。 */
   const ov = Math.min(o.velcroOverlap / 2, neckA - 0.3); // 片側の重なり代
-  const yArcAt = (x) => neckD * Math.sqrt(Math.max(0, 1 - Math.pow((x - cx) / neckA, 2)));
+  const yArcAt = (x) => { // 首ぐり曲線の x における y（サンプル間の線形補間）
+    for (let i = 1; i < neckArc.length; i++) {
+      if (neckArc[i].x >= x) {
+        const p = neckArc[i - 1], q = neckArc[i];
+        const t = q.x === p.x ? 0 : (x - p.x) / (q.x - p.x);
+        return p.y + (q.y - p.y) * t;
+      }
+    }
+    return neckArc[neckArc.length - 1].y;
+  };
   const backLeftPts = [];
   backLeftPts.push({ x: cx + ov, y: yArcAt(cx + ov) });        // 中心側の辺の上端（首ぐり弧の上）
   backLeftPts.push({ x: cx + ov, y: L });                       // 中心側の辺 → 裾
