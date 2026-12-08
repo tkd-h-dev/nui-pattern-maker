@@ -17,8 +17,9 @@
   .sizes{ display:flex; gap:6px; flex-wrap:wrap; }
   details.opts{ margin-top:16px; border-top:1px solid #d8e0d8; padding-top:10px; }
   details.opts summary{ cursor:pointer; font-size:15px; font-weight:bold; color:var(--accent); }
-  .grid{ display:grid; grid-template-columns:300px 1fr; gap:20px; }
-  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
+  .grid{ display:grid; grid-template-columns:300px 1fr; gap:20px; align-items:start; }
+  .preview-col{ position:sticky; top:12px; }
+  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } .preview-col{ position:static; } }
   .card{ background:var(--panel); border-radius:12px; padding:16px; }
   label{ display:block; font-size:14px; margin:10px 0 4px; }
   label .hint{ color:var(--muted); font-size:12px; }
@@ -111,12 +112,12 @@
       </div>
       <p id="pdfStatus" style="font-size:13px;color:var(--muted)"></p>
     </section>
-    <section>
+    <section class="preview-col">
       <div id="preview"></div>
-      <div id="specs"></div>
       <div id="warnings" class="warn"></div>
     </section>
   </div>
+  <div id="specs"></div>
 </main>
 <script src="src/pattern.js"></script>
 <script src="src/pdf.js"></script>
