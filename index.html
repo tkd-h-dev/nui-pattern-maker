@@ -9,7 +9,14 @@
   :root{ --ink:#2b2b2b; --muted:#5b6c61; --panel:#f4f7f4; --accent:#2e5e4e; }
   body{ font-family:sans-serif; color:var(--ink); margin:0; padding:20px; background:#fff; }
   main{ max-width:980px; margin:0 auto; }
-  h1{ font-size:22px; } .lead{ color:var(--muted); line-height:1.7; }
+  h1{ font-size:22px; }
+  .form-sec{ font-size:15px; font-weight:bold; color:var(--accent); margin:16px 0 2px; }
+  .field{ margin-top:12px; }
+  .field > span{ display:block; font-size:14px; margin-bottom:4px; }
+  .field .hint{ color:var(--muted); font-size:12px; }
+  .sizes{ display:flex; gap:6px; flex-wrap:wrap; }
+  details.opts{ margin-top:16px; border-top:1px solid #d8e0d8; padding-top:10px; }
+  details.opts summary{ cursor:pointer; font-size:15px; font-weight:bold; color:var(--accent); }
   .grid{ display:grid; grid-template-columns:300px 1fr; gap:20px; }
   @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
   .card{ background:var(--panel); border-radius:12px; padding:16px; }
@@ -32,7 +39,6 @@
 <body>
 <main>
   <h1>ぬいぐるみ用Tシャツ型紙メーカー</h1>
-  <p class="lead">寸法を入力すると実寸の型紙を作ります。身頃は<strong>前・後 同形</strong>が基本（ぬいは前後で体型が変わらないため）、袖は<strong>ラグラン</strong>です（肩のないぬい向けに、肩の縫い目はなく、首ぐりの端から脇への斜めの線で袖とつながります）。後身頃は背中の真ん中で左右に分かれ、重ねて<strong>マジックテープ</strong>で留める形です。身頃と袖のラグラン線の長さは一致させています。スカートを付けた<strong>ワンピース</strong>（ギャザー／サーキュラー）も選べます（その場合、着丈がウエスト位置になります）。</p>
   <div class="grid">
     <section class="card">
       <div class="row" role="group" aria-label="サイズプリセット">
@@ -40,6 +46,7 @@
         <button type="button" data-preset="m" aria-pressed="true">M</button>
         <button type="button" data-preset="l">L</button>
       </div>
+      <div class="form-sec">基本の寸法（必須）</div>
       <label for="inNeck">首回り <span class="hint">cm</span></label><input id="inNeck" type="number" step="0.5" value="20">
       <label for="inChest">胴回り <span class="hint">cm</span></label><input id="inChest" type="number" step="0.5" value="28.5">
       <label for="inArm">腕回り <span class="hint">cm</span></label><input id="inArm" type="number" step="0.5" value="8">
@@ -48,12 +55,6 @@
       <label for="inEase">ゆとり（身幅） <span class="hint">%・胴回りと首回りに効く</span></label><input id="inEase" type="number" step="1" value="10">
       <label for="inEaseArm">ゆとり（袖） <span class="hint">%・腕回りだけに効く</span></label><input id="inEaseArm" type="number" step="1" value="10">
       <label for="inSeam">縫い代 <span class="hint">cm</span></label><input id="inSeam" type="number" step="0.1" value="0.7">
-      <label for="inNeckDepth">首ぐりの深さ・共通 <span class="hint">cm・＋で深く −で浅く（前後いっしょ）</span></label><input id="inNeckDepth" type="number" step="0.1" min="-1.5" max="1.5" value="0">
-      <label for="inNeckDepthF">首ぐりの深さ・前だけ <span class="hint">cm・共通に上乗せ</span></label><input id="inNeckDepthF" type="number" step="0.1" min="-1.5" max="1.5" value="0">
-      <label for="inNeckDepthB">首ぐりの深さ・後ろだけ <span class="hint">cm・共通に上乗せ</span></label><input id="inNeckDepthB" type="number" step="0.1" min="-1.5" max="1.5" value="0">
-      <label for="inNeckRound">衿ぐりの丸み・共通 <span class="hint">0.1〜0.7・大きいほど丸く なだらか</span></label><input id="inNeckRound" type="number" step="0.05" min="0.1" max="0.7" value="0.35">
-      <label for="inNeckRoundF">衿ぐりの丸み・前だけ <span class="hint">−0.3〜+0.3・共通に上乗せ</span></label><input id="inNeckRoundF" type="number" step="0.05" min="-0.3" max="0.3" value="0">
-      <label for="inNeckRoundB">衿ぐりの丸み・後ろだけ <span class="hint">−0.3〜+0.3・共通に上乗せ</span></label><input id="inNeckRoundB" type="number" step="0.05" min="-0.3" max="0.3" value="0">
       <div class="row" role="group" aria-label="服の種類">
         <button type="button" data-garment="tshirt" aria-pressed="true">Tシャツ</button>
         <button type="button" data-garment="gather" aria-pressed="false">ワンピース（ギャザー）</button>
@@ -70,10 +71,19 @@
           <button type="button" data-angle="90" aria-pressed="false">1/4円（90°）</button>
         </div>
       </div>
+      <details class="opts">
+        <summary>オプション：衿の形の微調整</summary>
+        <label for="inNeckDepth">首ぐりの深さ・共通 <span class="hint">cm・＋で深く −で浅く（前後いっしょ）</span></label><input id="inNeckDepth" type="number" step="0.1" min="-1.5" max="1.5" value="0">
+        <label for="inNeckDepthF">首ぐりの深さ・前だけ <span class="hint">cm・共通に上乗せ</span></label><input id="inNeckDepthF" type="number" step="0.1" min="-1.5" max="1.5" value="0">
+        <label for="inNeckDepthB">首ぐりの深さ・後ろだけ <span class="hint">cm・共通に上乗せ</span></label><input id="inNeckDepthB" type="number" step="0.1" min="-1.5" max="1.5" value="0">
+        <label for="inNeckRound">衿ぐりの丸み・共通 <span class="hint">0.1〜0.7・大きいほど丸く なだらか</span></label><input id="inNeckRound" type="number" step="0.05" min="0.1" max="0.7" value="0.35">
+        <label for="inNeckRoundF">衿ぐりの丸み・前だけ <span class="hint">−0.3〜+0.3・共通に上乗せ</span></label><input id="inNeckRoundF" type="number" step="0.05" min="-0.3" max="0.3" value="0">
+        <label for="inNeckRoundB">衿ぐりの丸み・後ろだけ <span class="hint">−0.3〜+0.3・共通に上乗せ</span></label><input id="inNeckRoundB" type="number" step="0.05" min="-0.3" max="0.3" value="0">
+      </details>
       <div class="field">
         <span>寸法を保存 <span class="hint">ぬいごとに名前を付けて</span></span>
         <div class="preset-row">
-          <input id="presetName" type="text" placeholder="名前（例：ミッフィー）">
+          <input id="presetName" type="text" placeholder="名前（例：ぬい１）">
           <button type="button" id="btnSavePreset">いまの寸法を保存</button>
         </div>
         <div class="preset-row">
