@@ -288,6 +288,60 @@ test("パーツは白地で、縫い合わせる線同士が同じ色で示さ�
   }
 });
 
+test("Tシャツ（初期状態）ではスカートは付かない", () => {
+  const r = computePattern({});
+  assert.equal(r.garment, "tshirt");
+  assert.equal(r.skirt, null);
+  assert.ok(!r.pieces.some((p) => p.id === "skirt"));
+  const front = r.pieces.find((p) => p.id === "body");
+  assert.ok(!front.seams.some((s) => s.type === "waist"), "身頃の裾にウエスト線は付かない");
+});
+
+test("ギャザースカート: 上辺の長さが（ウエスト＋重なり代）×倍率で、身頃の裾と色が対応する", () => {
+  const r = computePattern({ garment: "gather" });
+  const sk = r.pieces.find((p) => p.id === "skirt");
+  assert.ok(sk, "スカートパーツがある");
+  const top = sk.seams.find((s) => s.type === "waist");
+  assert.ok(Math.abs(polyLen(top.pts) - (r.Be + 1.5) * r.skirt.ratio) < 0.05, "上辺の長さ");
+  assert.ok(Math.abs(sk.bbF.h - r.skirt.len) < 1e-9, "スカート丈");
+  // 身頃の裾にも同じ色のウエスト線が付く
+  const front = r.pieces.find((p) => p.id === "body");
+  const hem = front.seams.find((s) => s.type === "waist");
+  assert.ok(hem && hem.color === top.color, "身頃の裾 ⇔ スカート上辺の色対応");
+  assert.ok(Math.abs(polyLen(hem.pts) - r.Wb) < 1e-9, "前身頃の裾の長さ");
+  // 背中の開き（両端）がピンクで対応
+  assert.equal(sk.seams.filter((s) => s.type === "back").length, 2);
+});
+
+test("サーキュラースカート: 前＋後ろ左右の3枚で、内円の弧長の合計がウエスト＋重なり代", () => {
+  const r = computePattern({ garment: "circle" });
+  const sks = r.pieces.filter((p) => p.id === "skirt");
+  assert.equal(sks.length, 3, "スカートは前・後（左）・後（右）の3枚");
+  const innerTotal = sks.reduce((sum, p) => sum + polyLen(p.seams.find((s) => s.type === "waist").pts), 0);
+  assert.ok(Math.abs(innerTotal - (r.Be + 1.5)) < 0.1, `内円の弧長の合計 ${innerTotal}`);
+  assert.ok(Math.abs((r.skirt.R - r.skirt.rIn) - r.skirt.len) < 1e-9, "スカート丈ぶんの幅（外径−内径）");
+  // 背中の合わせは後ろ左右に1辺ずつ、脇線は隣同士で色が対応
+  const backs = sks.filter((p) => p.name.includes("後"));
+  for (const b of backs) assert.equal(b.seams.filter((s) => s.type === "back").length, 1, `${b.name} の合わせ`);
+  const frontSkirt = sks.find((p) => p.name.includes("前"));
+  assert.equal(frontSkirt.seams.filter((s) => s.type === "side").length, 2);
+  // どのパーツも輪郭が自己交差しない
+  const seg = (a, b, c, d) => {
+    const cr = (o, p, q) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+    const d1 = cr(c, d, a), d2 = cr(c, d, b), d3 = cr(a, b, c), d4 = cr(a, b, d);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  };
+  for (const sk of sks) {
+    const pts = sk.pts;
+    let cross = false;
+    for (let i = 0; i < pts.length && !cross; i++) for (let j = i + 2; j < pts.length; j++) {
+      if (i === 0 && j === pts.length - 1) continue;
+      if (seg(pts[i], pts[(i + 1) % pts.length], pts[j], pts[(j + 1) % pts.length])) { cross = true; break; }
+    }
+    assert.ok(!cross, `${sk.name} の輪郭が交差している`);
+  }
+});
+
 test("表紙にも5cmチェックがある", () => {
   const r = computePattern({ ...M, seamOn: true, seamAllowance: 0.7 });
   const svg = pdf.coverSvg(r);

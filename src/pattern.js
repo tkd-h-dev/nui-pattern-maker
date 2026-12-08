@@ -109,6 +109,9 @@ const DEFAULTS = {
   neckRoundness: 0.35,    // 衿ぐりの丸み（ベジェ制御点の寄せ具合。大きいほど端がなだらかで丸い。画面から変更可）
   sleeveTopWidth: 1.0,    // 袖の上辺（首側）の幅 cm。小さいほど首元に集まる
   velcroOverlap: 1.5,     // 後身頃の重なり代の幅（左右が重なる帯の幅）cm。マジックテープ用
+  garment: "tshirt",      // "tshirt" | "gather"（ワンピース＋ギャザースカート）| "circle"（ワンピース＋サーキュラースカート）
+  skirtLength: 6,         // スカート丈 cm（ウエストから裾まで）
+  gatherRatio: 2,         // ギャザー倍率（スカートの布幅 = ウエスト周り × この倍率）
 };
 
 function computePattern(input = {}) {
@@ -266,6 +269,7 @@ function computePattern(input = {}) {
     under: { label: "袖下線（袖どうし）", color: "#ea580c" },
     neck: { label: "首ぐり（前・後・袖がつながる）", color: "#9333ea" },
     back: { label: "背中の合わせ（マジックテープ）", color: "#db2777" },
+    waist: { label: "ウエスト（身頃 ⇔ スカート）", color: "#ca8a04" },
   };
   const seam = (type, pts) => ({ type, color: SEAM_TYPES[type].color, pts });
   const backLeftNeck = backLeftPts.slice(3 + ragL.length).concat([backLeftPts[0]]); // 後身頃（左）の首ぐり部分
@@ -336,6 +340,87 @@ function computePattern(input = {}) {
       ],
     },
   ];
+  /* --- ワンピース（スカートを付ける場合） ---
+     身頃の裾＝ウエストとして、そこにスカートを付ける。着丈がウエスト位置になる。
+     ウエスト1周（仕上がり）は「前 Wb ＋ 後ろ (cx+ov)×2 ＝ Be ＋ 重なり代」で、
+     スカート側も同じ長さ（＋重なり代）で作り、背中の開きは身頃から続く。 */
+  const isDress = o.garment === "gather" || o.garment === "circle";
+  const skirtLen = clamp(o.skirtLength, 2, 40);
+  let skirtInfo = null;
+  if (isDress) {
+    const front = pieces.find((p) => p.id === "body");
+    front.seams.push(seam("waist", [{ x: Wb, y: L }, { x: 0, y: L }]));
+    for (const b of pieces.filter((p) => p.id === "back")) {
+      const hem = b.pts.filter((p) => Math.abs(p.y - L) < 1e-9);
+      b.seams.push(seam("waist", hem));
+    }
+    if (o.garment === "gather") {
+      /* ギャザースカート: 長方形1枚をぐるりと巻く。上辺をギャザーで寄せて
+         ウエストに合わせる。両端が背中の開き（片側が重なり代のフラップ）。 */
+      const ratio = clamp(o.gatherRatio, 1.2, 3.5);
+      const flatW = (Be + o.velcroOverlap) * ratio;
+      const q = (frac) => Be * frac * ratio; // 身頃の1/4位置に対応する目安（左端＝背中心から）
+      pieces.push({
+        id: "skirt", name: "スカート（ギャザー）", count: "1枚",
+        pts: [{ x: 0, y: 0 }, { x: flatW, y: 0 }, { x: flatW, y: skirtLen }, { x: 0, y: skirtLen }],
+        fill: "#ffffff",
+        grainX: q(0.5), grainY0: 0.8, grainY1: Math.max(1.4, skirtLen - 1.8), labelY: skirtLen - 0.9,
+        guides: [{ x1: q(1), y1: 0, x2: q(1), y2: skirtLen }], // 重なり代フラップの始まり
+        seams: [
+          seam("waist", [{ x: 0, y: 0 }, { x: flatW, y: 0 }]),
+          seam("back", [{ x: 0, y: skirtLen }, { x: 0, y: 0 }]),
+          seam("back", [{ x: flatW, y: 0 }, { x: flatW, y: skirtLen }]),
+        ],
+        notches: [0.25, 0.5, 0.75, 1].map((fr) => ({ x: q(fr), y: 0 })), // 脇・前中心・脇・背中心の目安
+      });
+      skirtInfo = { len: skirtLen, ratio, flatWidth: flatW };
+    } else {
+      /* サーキュラースカート: 内円の弧長がウエスト1周＋重なり代になる円環を、
+         身頃と同じく 前1枚＋後ろ左右 の3枚に分ける（1枚の円環だと重なり代の
+         ぶん輪郭が自分と重なってしまうため）。後ろ右だけ重なり代の角度 ω を
+         余分に取り、背中心で後ろ左に重なる。
+         角度 φ: 0=右脇、π/2=前中心、π=左脇、3π/2=背中心（y は下向き）。 */
+      const rIn = Be / (2 * Math.PI);
+      const omega = o.velcroOverlap / rIn; // 重なり代ぶんの角度
+      const R = rIn + skirtLen;
+      const C = { x: R, y: R };
+      const P = (rho, phi) => ({ x: C.x + rho * Math.cos(phi), y: C.y + rho * Math.sin(phi) });
+      const sector = (a0, a1, n) => { // 円環セクターの輪郭（内弧→外弧→閉じる）
+        const inner = [], outer = [];
+        for (let i = 0; i <= n; i++) {
+          const phi = a0 + ((a1 - a0) * i) / n;
+          inner.push(P(rIn, phi)); outer.push(P(R, phi));
+        }
+        return { pts: [...inner, ...[...outer].reverse()], inner, outer };
+      };
+      // edgeA = a0 側の放射辺の種別、edgeB = a1 側の放射辺の種別
+      const mkSkirt = (name, a0, a1, edgeA, edgeB, grain) => {
+        const s = sector(a0, a1, 36);
+        pieces.push({
+          id: "skirt", name, count: "1枚",
+          pts: s.pts, fill: "#ffffff",
+          seams: [
+            seam("waist", s.inner),
+            seam(edgeA, [s.inner[0], s.outer[0]]),
+            seam(edgeB, [s.inner[s.inner.length - 1], s.outer[s.outer.length - 1]]),
+          ],
+          notches: [P(rIn, (a0 + a1) / 2)], // 内弧の中点（向きの目安）
+          ...grain,
+        });
+      };
+      // 前（右脇→前中心→左脇）: 両端とも脇線
+      mkSkirt("スカート前（サーキュラー）", 0, Math.PI, "side", "side",
+        { grainX: C.x, grainY0: C.y + rIn + 0.6, grainY1: C.y + R - 1.6, labelY: C.y + R - 0.9 });
+      // 後ろ左（左脇→背中心）: 背中心側が合わせ
+      mkSkirt("スカート後（左）", Math.PI, (3 * Math.PI) / 2, "side", "back",
+        { grainX: C.x - R / 2, grainY0: C.y - R + 1.2, grainY1: C.y - rIn - 0.6, labelY: C.y - R / 2 });
+      // 後ろ右（背中心→右脇）: 重なり代ぶん背中心を越えて始まる。背中心側が合わせ
+      mkSkirt("スカート後（右）", (3 * Math.PI) / 2 - omega, 2 * Math.PI, "back", "side",
+        { grainX: C.x + R / 2, grainY0: C.y - R + 1.2, grainY1: C.y - rIn - 0.6, labelY: C.y - R / 2 });
+      skirtInfo = { len: skirtLen, rIn, R };
+    }
+  }
+
   for (const p of pieces) {
     p.cutPts = sa > 0 ? offsetPolygon(p.pts, sa) : null;
     p.bb = bbox(p.cutPts || p.pts);
@@ -359,6 +444,7 @@ function computePattern(input = {}) {
       side: sideLen,
     },
     pieces, warnings,
+    garment: o.garment, skirt: skirtInfo, // ワンピース情報（tshirt のとき skirt は null）
     seamTypes: SEAM_TYPES, // 凡例用（種別 → ラベルと色）
   };
 }

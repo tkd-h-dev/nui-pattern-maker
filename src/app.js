@@ -9,10 +9,12 @@
     chest: $("inChest"), length: $("inLength"), neck: $("inNeck"), arm: $("inArm"),
     sleeve: $("inSleeve"), ease: $("inEase"), seam: $("inSeam"),
     neckDepth: $("inNeckDepth"), neckRound: $("inNeckRound"),
+    skirtLen: $("inSkirtLen"), gather: $("inGather"),
     preview: $("preview"), specs: $("specs"), warnings: $("warnings"),
     pdfStatus: $("pdfStatus"), btnSeam: $("btnSeam"),
   };
   let seamOn = true;
+  let garment = "tshirt";
   const PRESETS = {
     s: { chest: 24, length: 8, neck: 16, arm: 8, sleeve: 4.5 },
     m: { chest: 28.5, length: 6, neck: 20, arm: 8, sleeve: 3 }, // 基準 = ユーザーのぬいの実寸（2026-12-08）
@@ -27,6 +29,7 @@
       arm: num(els.arm, 8), sleeveLength: num(els.sleeve, 3),
       easePct: num(els.ease, 10), seamAllowance: num(els.seam, 0.7), seamOn,
       neckDepthAdj: num(els.neckDepth, 0), neckRoundness: num(els.neckRound, 0.35),
+      garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 2),
     };
   }
 
@@ -82,6 +85,7 @@
         <tr><th>袖の付け根幅</th><td>${fmt(r.Ws)} cm</td><th>袖口幅</th><td>${fmt(r.sleeve.cuffWidth)} cm</td></tr>
         <tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
         <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>
+        ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）`}</td></tr>` : ""}
       </table>` +
       `<p class="seam-legend">縫い合わせる線は色で対応しています（同じ色同士を縫います）: ` +
       Object.values(r.seamTypes).map((t) => `<span class="seam-chip" style="border-color:${t.color}"></span>${t.label}`).join("　") + `</p>`;
@@ -89,9 +93,16 @@
     return r;
   }
 
-  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.seam, els.neckDepth, els.neckRound]) {
+  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.seam, els.neckDepth, els.neckRound, els.skirtLen, els.gather]) {
     el.addEventListener("input", render);
   }
+  document.querySelectorAll("[data-garment]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      garment = btn.dataset.garment;
+      document.querySelectorAll("[data-garment]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      render();
+    });
+  });
   els.btnSeam.addEventListener("click", () => {
     seamOn = !seamOn;
     els.btnSeam.setAttribute("aria-pressed", String(seamOn));

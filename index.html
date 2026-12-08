@@ -30,7 +30,7 @@
 <body>
 <main>
   <h1>ぬいぐるみ用Tシャツ型紙メーカー</h1>
-  <p class="lead">寸法を入力すると実寸の型紙を作ります。身頃は<strong>前・後 同形</strong>が基本（ぬいは前後で体型が変わらないため）、袖は<strong>ラグラン</strong>です（肩のないぬい向けに、肩の縫い目はなく、首ぐりの端から脇への斜めの線で袖とつながります）。後身頃は背中の真ん中で左右に分かれ、重ねて<strong>マジックテープ</strong>で留める形です。身頃と袖のラグラン線の長さは一致させています。</p>
+  <p class="lead">寸法を入力すると実寸の型紙を作ります。身頃は<strong>前・後 同形</strong>が基本（ぬいは前後で体型が変わらないため）、袖は<strong>ラグラン</strong>です（肩のないぬい向けに、肩の縫い目はなく、首ぐりの端から脇への斜めの線で袖とつながります）。後身頃は背中の真ん中で左右に分かれ、重ねて<strong>マジックテープ</strong>で留める形です。身頃と袖のラグラン線の長さは一致させています。スカートを付けた<strong>ワンピース</strong>（ギャザー／サーキュラー）も選べます（その場合、着丈がウエスト位置になります）。</p>
   <div class="grid">
     <section class="card">
       <div class="row" role="group" aria-label="サイズプリセット">
@@ -47,6 +47,13 @@
       <label for="inSeam">縫い代 <span class="hint">cm</span></label><input id="inSeam" type="number" step="0.1" value="0.7">
       <label for="inNeckDepth">首ぐりの深さ調整 <span class="hint">cm・＋で深く −で浅く</span></label><input id="inNeckDepth" type="number" step="0.1" min="-1.5" max="1.5" value="0">
       <label for="inNeckRound">衿ぐりの丸み <span class="hint">0.1〜0.7・大きいほど丸く なだらか</span></label><input id="inNeckRound" type="number" step="0.05" min="0.1" max="0.7" value="0.35">
+      <div class="row" role="group" aria-label="服の種類">
+        <button type="button" data-garment="tshirt" aria-pressed="true">Tシャツ</button>
+        <button type="button" data-garment="gather" aria-pressed="false">ワンピース（ギャザー）</button>
+        <button type="button" data-garment="circle" aria-pressed="false">ワンピース（サーキュラー）</button>
+      </div>
+      <label for="inSkirtLen">スカート丈 <span class="hint">cm・ワンピース用（着丈がウエスト位置）</span></label><input id="inSkirtLen" type="number" step="0.5" min="2" value="6">
+      <label for="inGather">ギャザー倍率 <span class="hint">スカートの布幅＝ウエスト×倍率</span></label><input id="inGather" type="number" step="0.1" min="1.2" max="3.5" value="2">
       <div class="row">
         <button type="button" id="btnSeam" aria-pressed="true">縫い代あり</button>
       </div>

@@ -87,9 +87,11 @@
     const lines = [
       `出来上がり胴回り ${fmt(r.Be)}cm ／ 着丈 ${fmt(r.inputs.L)}cm ／ 袖丈 ${fmt(r.inputs.SL)}cm`,
       `ゆとり ${fmt(r.inputs.ease, 0)}% ／ ${r.inputs.sa > 0 ? `縫い代 ${fmt(r.inputs.sa)}cm付き` : "縫い代なし"}`,
-      "身頃（前）1枚 ・ 後身頃（左・右）各1枚 ・ 袖（ラグラン）2枚",
+      "身頃（前）1枚 ・ 後身頃（左・右）各1枚 ・ 袖（ラグラン）2枚" + (r.garment === "gather" ? " ・ スカート（ギャザー）1枚" : r.garment === "circle" ? " ・ スカート（サーキュラー）前1枚・後（左・右）各1枚" : ""),
       "ラグラン袖です。肩の縫い目はなく、首ぐりの端から脇への斜めの線（ラグラン線）で袖とつながります。",
       "後身頃は背中の真ん中で重ねてマジックテープで留めます（重なり代あり。破線が本当の中心線です）。",
+      ...(r.garment === "gather" ? ["ワンピース: 着丈の位置がウエストです。スカートの上辺をギャザーで寄せて身頃の裾（ウエスト）に縫い付けます。", "スカートの両端が背中の開きです。破線が重なり代フラップの始まりで、身頃の背中と続けてテープで留めます。"] : []),
+      ...(r.garment === "circle" ? ["ワンピース: 着丈の位置がウエストです。スカートの内円を身頃の裾（ウエスト）に縫い付けます。", "背中の開き（スリット）から着せて、開きの端を身頃の背中と合わせて留めます。"] : []),
       "",
       "印刷は「実際のサイズ／100％」で。",
       "まず下の 5cm チェックを定規で測ってください。",
@@ -100,10 +102,11 @@
       "縫い合わせる線は色で対応しています。同じ色の線同士を縫ってください（対応は下の凡例）。",
     ];
     let t = "";
-    lines.forEach((ln, i) => { t += `<text x="0.6" y="${(3.6 + i * 0.95).toFixed(2)}" font-size="0.72" fill="#243129">${esc(ln)}</text>`; });
+    const dy = lines.length > 13 ? 0.85 : 0.95; // ワンピース時は説明が増えるので行間を詰める
+    lines.forEach((ln, i) => { t += `<text x="0.6" y="${(3.6 + i * dy).toFixed(2)}" font-size="0.72" fill="#243129">${esc(ln)}</text>`; });
     let s = `<svg xmlns="http://www.w3.org/2000/svg" width="190mm" height="250mm" viewBox="0 0 19 25" font-family="sans-serif">`;
     s += `<rect x="0" y="0" width="19" height="25" fill="#ffffff"/>`;
-    s += `<text x="0.6" y="1.6" font-size="1.05" font-weight="700" fill="#2b2b2b">ぬいぐるみ用Tシャツ 型紙（実寸・A4）</text>`;
+    s += `<text x="0.6" y="1.6" font-size="1.05" font-weight="700" fill="#2b2b2b">ぬいぐるみ用${r.garment === "tshirt" ? "Tシャツ" : "ワンピース"} 型紙（実寸・A4）</text>`;
     s += `<text x="0.6" y="2.55" font-size="0.72" fill="#5b6c61">1ページ目：説明と縮尺チェック</text>` + t;
     s += `<rect x="0.6" y="16.1" width="5" height="1" fill="none" stroke="#2b2b2b" stroke-width="0.06"/>`;
     s += `<text x="6" y="16.75" font-size="0.68" fill="#2b2b2b">← この四角の横幅が 5cm なら正しい縮尺です</text>`;
