@@ -1,5 +1,5 @@
 {
-  "description": "ぬいぐるみ用Tシャツ型紙メーカー（前後同形の身頃＋別袖、袖ぐりは中心側へ凹むカーブ）",
+  "description": "ぬい服パターンナー（寸法からぬいぐるみ服の実寸型紙を作る）",
   "name": "nui-pattern-maker",
   "private": true,
   "scripts": {

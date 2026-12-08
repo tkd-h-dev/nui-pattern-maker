@@ -51,6 +51,20 @@
     for (const sm of p.seams || []) s += `<path d="${ptsToPath(sm.pts, false)}" fill="none" stroke="${sm.color}" stroke-width="0.11" stroke-linecap="round" stroke-linejoin="round"/>`;
     s += `<line x1="${p.grainX}" y1="${p.grainY0}" x2="${p.grainX}" y2="${p.grainY1}" stroke="${INK}" stroke-width="0.045" opacity="0.55"/>`;
     for (const g of p.guides || []) s += `<line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="#5b6c61" stroke-width="0.05" stroke-dasharray="0.34,0.24" opacity="0.8"/>`;
+    if (p.fold) { // 輪（折り）: 折り線は一点鎖線、マークは二重の半円（布側へ膨らむ）
+      const f = p.fold;
+      s += `<line x1="${f.from.x}" y1="${f.from.y}" x2="${f.to.x}" y2="${f.to.y}" stroke="${INK}" stroke-width="0.05" stroke-dasharray="0.55,0.2,0.14,0.2"/>`;
+      const mx = (f.from.x + f.to.x) / 2, my = (f.from.y + f.to.y) / 2;
+      let tx = f.to.x - f.from.x, ty = f.to.y - f.from.y;
+      const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      let nx = -ty, ny = tx;
+      const bcx = p.bbF.x0 + p.bbF.w / 2, bcy = p.bbF.y0 + p.bbF.h / 2;
+      if ((bcx - mx) * nx + (bcy - my) * ny < 0) { nx = -nx; ny = -ny; }
+      const sweep = (tx * ny - ty * nx) < 0 ? 1 : 0;
+      for (const rad of [0.3, 0.5]) {
+        s += `<path d="M${(mx - tx * rad).toFixed(3)},${(my - ty * rad).toFixed(3)} A${rad},${rad} 0 0 ${sweep} ${(mx + tx * rad).toFixed(3)},${(my + ty * rad).toFixed(3)}" fill="none" stroke="${INK}" stroke-width="0.055"/>`;
+      }
+    }
     for (const n of p.notches || []) s += `<circle cx="${n.x}" cy="${n.y}" r="0.16" fill="${SEW}"/>`;
     s += `<text x="${p.bbF.x0 + p.bbF.w / 2}" y="${p.labelY}" font-size="0.62" text-anchor="middle" fill="${INK}" style="paint-order:stroke" stroke="#ffffff" stroke-width="0.14">${p.name}（${p.count}）</text>`;
     return s;
@@ -90,7 +104,7 @@
         <tr><th>袖の付け根幅</th><td>${fmt(r.Ws)} cm</td><th>袖口幅</th><td>${fmt(r.sleeve.cuffWidth)} cm</td></tr>
         <tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
         <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>
-        ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "広がり／スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `${r.skirt.angleDeg}°・半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）`}</td></tr>` : ""}
+        ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "広がり／スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `${r.skirt.angleDeg}°・半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）・型紙は半分（輪）`}</td></tr>` : ""}
       </table>` +
       `<p class="seam-legend">縫い合わせる線は色で対応しています（同じ色同士を縫います）: ` +
       Object.values(r.seamTypes).map((t) => `<span class="seam-chip" style="border-color:${t.color}"></span>${t.label}`).join("　") + `</p>`;
@@ -245,7 +259,7 @@
     const blob = new Blob([fullSvg(render(), true)], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = "nuigurumi-tshirt-pattern.svg"; a.click();
+    a.href = url; a.download = "nui-patterner.svg"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   });
   $("btnPdf").addEventListener("click", async (ev) => {

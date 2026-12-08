@@ -393,38 +393,45 @@ function computePattern(input = {}) {
       });
       skirtInfo = { len: skirtLen, ratio, flatWidth: flatW };
     } else {
-      /* サーキュラースカート: 前後で分けず1枚で取る（扇形＝円環の一部）。
-         内円の弧長がウエスト＋重なり代になるよう内半径 r = (Be＋重なり代)/Φ。
+      /* サーキュラースカート: 左右対称なので半分だけの型紙にし、前中心を
+         輪（布を折って取る）にする。内円の弧長（半分）が（ウエスト＋
+         重なり代）/2 になるよう内半径 r = (Be＋重なり代)/Φ。
          背中心に切り込み（スリット）が入り、閉じると両端が重なり代ぶん重なる
-         （身頃のマジックテープの重なりと揃う）。脇・前中心の位置は合印で示す。
-         前中心は φ=π/2（下向き、y は下向き）で、扇の真ん中に置く。 */
+         （身頃のマジックテープの重なりと揃う）。脇の位置は合印で示す。
+         前中心は φ=π/2（下向き、y は下向き）で、ここが輪の折り線。 */
       const angleDeg = clamp(o.circleAngle, 45, 360);
       const Phi = (angleDeg * Math.PI) / 180; // 広がり角度（ラジアン）
       const rIn = (Be + o.velcroOverlap) / Phi;
       const R = rIn + skirtLen;
       const C = { x: R, y: R };
       const P = (rho, phi) => ({ x: C.x + rho * Math.cos(phi), y: C.y + rho * Math.sin(phi) });
-      const a0 = Math.PI / 2 - Phi / 2, a1 = Math.PI / 2 + Phi / 2; // 両端が背中心（上）で出会う
-      const NS = 72;
+      const FC = Math.PI / 2; // 前中心＝輪の折り線の方向
+      const a0 = FC - Phi / 2; // 背中心（スリット）側の端
+      const NS = 48;
       const inner = [], outer = [];
       for (let i = 0; i <= NS; i++) {
-        const phi = a0 + ((a1 - a0) * i) / NS;
+        const phi = a0 + ((FC - a0) * i) / NS;
         inner.push(P(rIn, phi)); outer.push(P(R, phi));
       }
       const omega = o.velcroOverlap / rIn; // 重なり代ぶんの角度（ガイド線の位置）
       const gA = P(rIn, a0 + omega), gB = P(R, a0 + omega);
+      const phiM = (a0 + FC) / 2; // 布目・ラベルの目安（扇の中ほど）
       pieces.push({
-        id: "skirt", name: "スカート（サーキュラー）", count: "1枚",
+        id: "skirt", name: "スカート（サーキュラー）", count: "半分・輪で1枚",
         pts: [...inner, ...[...outer].reverse()],
         fill: "#ffffff",
-        grainX: C.x, grainY0: C.y + rIn + 0.6, grainY1: C.y + R - 1.6, labelY: C.y + R - 0.9,
+        grainX: P((rIn + R) / 2, phiM).x, grainY0: P((rIn + R) / 2, phiM).y - skirtLen / 3, grainY1: P((rIn + R) / 2, phiM).y + skirtLen / 3, labelY: P(R - 1.0, phiM).y,
         seams: [
           seam("waist", inner),
           seam("back", [inner[0], outer[0]]),
-          seam("back", [outer[outer.length - 1], inner[inner.length - 1]]),
+        ],
+        fold: { from: inner[NS], to: outer[NS] }, // 輪の折り線（前中心）
+        foldFix: [ // 折り線上の裁ち切り点は縫い代ぶん内・外にずらすだけ（折り線からはみ出さない）
+          { i: NS, pt: P(rIn - sa, FC) },
+          { i: NS + 1, pt: P(R + sa, FC) },
         ],
         guides: [{ x1: gA.x, y1: gA.y, x2: gB.x, y2: gB.y }], // 閉じたときに反対側の端が届く位置（重なり代の目安）
-        notches: [0.25, 0.5, 0.75].map((fr) => P(rIn, a0 + (Be * fr) / rIn)), // 脇・前中心・脇の目安
+        notches: [P(rIn, a0 + (Be / 4) / rIn)], // 脇の目安
       });
       skirtInfo = { len: skirtLen, rIn, R, angleDeg };
     }
@@ -432,6 +439,8 @@ function computePattern(input = {}) {
 
   for (const p of pieces) {
     p.cutPts = sa > 0 ? offsetPolygon(p.pts, sa) : null;
+    // 輪（折り）の辺は縫い代を付けない: 折り線上の裁ち切り点を正しい位置に戻す
+    if (p.cutPts && p.foldFix) for (const f of p.foldFix) p.cutPts[f.i] = f.pt;
     p.bb = bbox(p.cutPts || p.pts);
     p.bbF = bbox(p.pts);
   }

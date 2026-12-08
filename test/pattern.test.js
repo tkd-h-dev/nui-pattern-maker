@@ -331,15 +331,20 @@ test("ギャザースカート: 上辺の長さが（ウエスト＋重なり代
   assert.equal(sk.seams.filter((s) => s.type === "back").length, 2);
 });
 
-test("サーキュラースカート: 前後で分けず1枚で、内円の弧長がウエスト＋重なり代", () => {
+test("サーキュラースカート: 半分・輪の1枚で、内円の弧長×2がウエスト＋重なり代", () => {
   const r = computePattern({ garment: "circle" });
   const sks = r.pieces.filter((p) => p.id === "skirt");
-  assert.equal(sks.length, 1, "スカートは1枚");
+  assert.equal(sks.length, 1, "スカートは1枚（半分）");
   const sk = sks[0];
   const inner = sk.seams.find((s) => s.type === "waist");
-  assert.ok(Math.abs(polyLen(inner.pts) - (r.Be + 1.5)) < 0.1, `内円の弧長 ${polyLen(inner.pts)}`);
+  assert.ok(Math.abs(polyLen(inner.pts) * 2 - (r.Be + 1.5)) < 0.1, `内円の弧長×2 ${polyLen(inner.pts) * 2}`);
   assert.ok(Math.abs((r.skirt.R - r.skirt.rIn) - r.skirt.len) < 1e-9, "スカート丈ぶんの幅（外径−内径）");
-  assert.equal(sk.seams.filter((s) => s.type === "back").length, 2, "背中の開き（スリットの両端）");
+  assert.equal(sk.seams.filter((s) => s.type === "back").length, 1, "背中の開き（スリット）は片端だけ");
+  // 輪（折り線）があり、折り線上の裁ち切り点は折り線からはみ出さない
+  assert.ok(sk.fold, "輪の折り線がある");
+  for (const f of sk.foldFix) {
+    assert.ok(Math.abs(sk.cutPts[f.i].x - sk.pts[f.i].x) < 1e-9, "折り線上の裁ち切り点は折り線の上にある");
+  }
   // 輪郭が自己交差しない（全円のスリットで端点が一致する箇所は除く）
   const pts = sk.pts;
   const seg = (a, b, c, d) => {
@@ -364,7 +369,7 @@ test("サーキュラーの広がりを選べる: 角度を狭めると内半径
   assert.ok(Math.abs(quarter.skirt.rIn - (quarter.Be + 1.5) / (Math.PI / 2)) < 0.01, "1/4円では内半径が約4倍");
   for (const r of [full, half, quarter]) {
     const sk = r.pieces.find((p) => p.id === "skirt");
-    const total = polyLen(sk.seams.find((s) => s.type === "waist").pts);
+    const total = polyLen(sk.seams.find((s) => s.type === "waist").pts) * 2; // 半分・輪なので2倍
     assert.ok(Math.abs(total - (r.Be + 1.5)) < 0.15, `${r.skirt.angleDeg}°でも内円がウエスト＋重なり代に合う: ${total}`);
   }
   // 半円のスカートは全円より平たくなる（裾の広がりが控えめ）

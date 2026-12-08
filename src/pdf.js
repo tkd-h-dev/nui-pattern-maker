@@ -147,7 +147,7 @@
         putPage(png, tileW, tileH + headerMm + stripMm);
       }
     }
-    doc.save("nuigurumi-tshirt-pattern.pdf");
+    doc.save("nui-patterner.pdf");
   }
 
   if (typeof window !== "undefined") window.NuiPdf = { downloadPdf, tileSvg, pageSvg, packPieces, SCALE_STRIP_CM, HEADER_CM, AREA_H_CM, PAGE_W_CM, PAGE_H_CM };
