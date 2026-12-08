@@ -404,6 +404,37 @@ test("画面の保存機能と広がり選択の配線がある", () => {
   for (const a of ["360", "270", "180", "90"]) assert.ok(html.includes(`data-angle="${a}"`), `広がり ${a}° のボタンがある`);
 });
 
+test("serve.js の /api/presets でファイルに保存して読み戻せる", async () => {
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const { spawn } = require("node:child_process");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nui-presets-"));
+  const file = path.join(tmp, "presets.json");
+  const port = 18977;
+  const child = spawn(process.execPath, [path.join(__dirname, "..", "scripts", "serve.js")],
+    { env: { ...process.env, PORT: String(port), NUI_PRESETS_FILE: file }, stdio: "ignore" });
+  try {
+    let up = false;
+    for (let i = 0; i < 50 && !up; i++) {
+      try { const r = await fetch(`http://localhost:${port}/api/presets`); up = r.ok; }
+      catch (e) { await new Promise((r) => setTimeout(r, 100)); }
+    }
+    assert.ok(up, "サーバーが起動する");
+    const empty = await (await fetch(`http://localhost:${port}/api/presets`)).json();
+    assert.deepEqual(empty, {}, "ファイルがなければ空");
+    const post = await fetch(`http://localhost:${port}/api/presets`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "テストぬい": { chest: "28.5" } }),
+    });
+    assert.ok(post.ok, "保存できる");
+    const got = await (await fetch(`http://localhost:${port}/api/presets`)).json();
+    assert.equal(got["テストぬい"].chest, "28.5", "読み戻せる");
+    assert.ok(fs.existsSync(file), "指定したファイルに書かれている");
+  } finally {
+    child.kill();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("表紙にも5cmチェックがある", () => {
   const r = computePattern({ ...M, seamOn: true, seamAllowance: 0.7 });
   const svg = pdf.coverSvg(r);

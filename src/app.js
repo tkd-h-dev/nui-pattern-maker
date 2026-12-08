@@ -132,7 +132,7 @@
       render();
     });
   });
-  /* 寸法の保存（このブラウザの localStorage に名前付きで保存。
+  /* 寸法の保存（名前付き。保存先は presets.json またはブラウザ。
      寸法・ゆとり・縫い代・衿の微調整・スカート設定・種類・広がりを一式で覚える） */
   const LS_KEY = "nuiPatternPresets.v1";
   const presetNameEl = $("presetName"), presetListEl = $("presetList"), presetMsgEl = $("presetMsg");
@@ -167,10 +167,20 @@
     document.querySelectorAll("[data-angle]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.angle) === circleAngle)));
     render();
   }
-  function loadPresetMap() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; } }
-  function storePresetMap(m) { try { localStorage.setItem(LS_KEY, JSON.stringify(m)); return true; } catch (e) { return false; } }
+  /* 保存先: サーバー経由で開いているときはプロジェクト内の presets.json
+     （起動時に自動で読み込む）。ファイルを直接開いたときはブラウザ保存に
+     フォールバックし、次にサーバー経由で開いたときにファイルへ引き継ぐ。 */
+  let presetMap = {};
+  let storageMode = "browser"; // "file" | "browser"
+  function loadLocalPresets() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; } }
+  function persistPresets() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(presetMap)); } catch (e) { /* 書けなくても続行 */ }
+    if (storageMode === "file") {
+      fetch("/api/presets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(presetMap) }).catch(() => {});
+    }
+  }
   function refreshPresetList(selectName) {
-    const names = Object.keys(loadPresetMap());
+    const names = Object.keys(presetMap);
     presetListEl.innerHTML = "";
     if (!names.length) {
       const op = new Option("（保存なし）", ""); op.disabled = true; presetListEl.appendChild(op);
@@ -181,34 +191,55 @@
     $("btnLoadPreset").disabled = !names.length;
     $("btnDelPreset").disabled = !names.length;
   }
+  async function initPresets() {
+    try {
+      const res = await fetch("/api/presets");
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data === "object" && !Array.isArray(data)) {
+          presetMap = data;
+          storageMode = "file";
+          const local = loadLocalPresets();
+          if (!Object.keys(presetMap).length && Object.keys(local).length) {
+            presetMap = local; // 以前ブラウザに保存していた分を引き継ぐ
+            persistPresets();
+          }
+        }
+      }
+    } catch (e) { /* サーバーなし → ブラウザ保存を使う */ }
+    if (storageMode !== "file") presetMap = loadLocalPresets();
+    refreshPresetList();
+    presetMsgEl.textContent = storageMode === "file"
+      ? "保存先: プロジェクト内の presets.json（開くたび自動で読み込みます）"
+      : "保存先: このブラウザ（npm run serve で開くと presets.json に保存されます）";
+  }
   $("btnSavePreset").addEventListener("click", () => {
     const name = presetNameEl.value.trim();
     if (!name) { presetMsgEl.textContent = "名前を入れてから保存してください。"; return; }
-    const m = loadPresetMap();
-    const existed = name in m;
-    m[name] = collectSettings();
-    if (!storePresetMap(m)) { presetMsgEl.textContent = "保存できませんでした（このブラウザで保存機能が使えません）。"; return; }
+    const existed = name in presetMap;
+    presetMap[name] = collectSettings();
+    persistPresets();
     refreshPresetList(name);
-    presetMsgEl.textContent = existed ? `「${name}」を上書き保存しました。` : `「${name}」を保存しました。`;
+    presetMsgEl.textContent = (existed ? `「${name}」を上書き保存しました。` : `「${name}」を保存しました。`)
+      + (storageMode === "file" ? "（presets.json）" : "（ブラウザ）");
   });
   $("btnLoadPreset").addEventListener("click", () => {
     const name = presetListEl.value;
-    const m = loadPresetMap();
-    if (!name || !m[name]) return;
-    applySettings(m[name]);
+    if (!name || !presetMap[name]) return;
+    applySettings(presetMap[name]);
     presetNameEl.value = name;
     presetMsgEl.textContent = `「${name}」を読み込みました。`;
   });
   $("btnDelPreset").addEventListener("click", () => {
     const name = presetListEl.value;
-    const m = loadPresetMap();
-    if (!name || !(name in m)) return;
-    delete m[name];
-    storePresetMap(m);
+    if (!name || !(name in presetMap)) return;
+    delete presetMap[name];
+    persistPresets();
     refreshPresetList();
     presetMsgEl.textContent = `「${name}」を削除しました。`;
   });
   refreshPresetList();
+  initPresets();
 
   $("btnSvg").addEventListener("click", () => {
     const blob = new Blob([fullSvg(render(), true)], { type: "image/svg+xml" });

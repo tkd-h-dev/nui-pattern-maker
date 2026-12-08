@@ -21,8 +21,45 @@ const types = {
   ".ico": "image/x-icon",
 };
 
+/* 寸法プリセットの保存先ファイル（プロジェクト直下の presets.json）。
+   テスト用に環境変数で差し替え可能。 */
+const presetsFile = process.env.NUI_PRESETS_FILE || path.join(root, "presets.json");
+
 const server = http.createServer((req, res) => {
-  let urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+  const urlPath0 = decodeURIComponent((req.url || "/").split("?")[0]);
+  if (urlPath0 === "/api/presets") {
+    if (req.method === "GET") {
+      fs.readFile(presetsFile, (err, data) => {
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(err ? "{}" : data); // ファイルがなければ空のプリセットとして返す
+      });
+      return;
+    }
+    if (req.method === "POST") {
+      const chunks = [];
+      let size = 0;
+      req.on("data", (c) => { size += c.length; if (size <= 1024 * 1024) chunks.push(c); });
+      req.on("end", () => {
+        let parsed;
+        try { parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+        catch (e) { res.writeHead(400, { "Content-Type": "application/json" }); return res.end('{"ok":false}'); }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          res.writeHead(400, { "Content-Type": "application/json" }); return res.end('{"ok":false}');
+        }
+        const tmp = presetsFile + ".tmp";
+        fs.writeFile(tmp, JSON.stringify(parsed, null, 2), (err) => {
+          if (err) { res.writeHead(500, { "Content-Type": "application/json" }); return res.end('{"ok":false}'); }
+          fs.rename(tmp, presetsFile, () => {
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end('{"ok":true}');
+          });
+        });
+      });
+      return;
+    }
+    res.writeHead(405); return res.end("Method Not Allowed");
+  }
+  let urlPath = urlPath0;
   if (urlPath === "/") urlPath = "/index.html";
   const file = path.join(root, urlPath);
   if (!file.startsWith(root)) { res.writeHead(403); return res.end("Forbidden"); }
