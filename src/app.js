@@ -11,12 +11,13 @@
     neckDepth: $("inNeckDepth"), neckRound: $("inNeckRound"),
     neckDepthF: $("inNeckDepthF"), neckDepthB: $("inNeckDepthB"),
     neckRoundF: $("inNeckRoundF"), neckRoundB: $("inNeckRoundB"),
-    skirtLen: $("inSkirtLen"), gather: $("inGather"),
+    skirtLen: $("inSkirtLen"), gather: $("inGather"), collarW: $("inCollarW"),
     preview: $("preview"), specs: $("specs"), warnings: $("warnings"),
     pdfStatus: $("pdfStatus"), btnSeam: $("btnSeam"),
   };
   let seamOn = true;
   let garment = "tshirt";
+  let collar = "none"; // 衿: none | round（丸衿）| regular（レギュラーカラー）
   let circleAngle = 360; // サーキュラースカートの広がり（度）
   const PRESETS = {
     s: { chest: 24, length: 8, neck: 16, arm: 8, sleeve: 4.5 },
@@ -35,6 +36,7 @@
       neckDepthAdjF: num(els.neckDepthF, 0), neckDepthAdjB: num(els.neckDepthB, 0),
       neckRoundnessF: num(els.neckRoundF, 0), neckRoundnessB: num(els.neckRoundB, 0),
       garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 2), circleAngle,
+      collar, collarWidth: num(els.collarW, 1.8),
     };
   }
 
@@ -105,6 +107,7 @@
         <tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
         <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>
         ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "広がり／スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `${r.skirt.angleDeg}°・半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）・型紙は半分（輪）`}</td></tr>` : ""}
+        ${r.collar ? `<tr><th>衿</th><td colspan="3">${r.collar.type === "round" ? "丸衿" : "レギュラーカラー"}・幅 ${fmt(r.collar.width)} cm${r.collar.type === "regular" ? `（台衿 ${fmt(r.collar.stand)} cm・破線が折り線）` : ""}・付け線は片側 ${fmt(r.collar.innerLen, 2)} cm（衿ぐり半周と一致）</td></tr>` : ""}
       </table>` +
       `<p class="seam-legend">縫い合わせる線は色で対応しています（同じ色同士を縫います）: ` +
       Object.values(r.seamTypes).map((t) => `<span class="seam-chip" style="border-color:${t.color}"></span>${t.label}`).join("　") + `</p>`;
@@ -112,9 +115,18 @@
     return r;
   }
 
-  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.easeArm, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather]) {
+  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.easeArm, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather, els.collarW]) {
     el.addEventListener("input", render);
   }
+  document.querySelectorAll("[data-collar]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      collar = btn.dataset.collar;
+      if (collar === "round") els.collarW.value = 1.8; // 種類ごとの標準の幅に合わせる
+      if (collar === "regular") els.collarW.value = 2.4;
+      document.querySelectorAll("[data-collar]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      render();
+    });
+  });
   document.querySelectorAll("[data-garment]").forEach((btn) => {
     btn.addEventListener("click", () => {
       garment = btn.dataset.garment;
@@ -142,6 +154,8 @@
       els.arm.value = p.arm; els.sleeve.value = p.sleeve;
       els.neckDepth.value = 0; els.neckRound.value = 0.35; // 形の微調整はプリセットで初期値に戻す
       els.neckDepthF.value = 0; els.neckDepthB.value = 0; els.neckRoundF.value = 0; els.neckRoundB.value = 0;
+      collar = "none"; // 衿も初期値（なし）に戻す
+      document.querySelectorAll("[data-collar]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.collar === collar)));
       document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       render();
     });
@@ -158,7 +172,7 @@
       neckDepthF: els.neckDepthF.value, neckDepthB: els.neckDepthB.value,
       neckRoundF: els.neckRoundF.value, neckRoundB: els.neckRoundB.value,
       skirtLen: els.skirtLen.value, gather: els.gather.value,
-      garment, circleAngle, seamOn,
+      garment, circleAngle, seamOn, collar, collarWidth: els.collarW.value,
     };
   }
   function applySettings(s) {
@@ -170,6 +184,8 @@
     set(els.neckDepthF, s.neckDepthF); set(els.neckDepthB, s.neckDepthB);
     set(els.neckRoundF, s.neckRoundF); set(els.neckRoundB, s.neckRoundB);
     set(els.skirtLen, s.skirtLen); set(els.gather, s.gather);
+    set(els.collarW, s.collarWidth);
+    if (s.collar) collar = s.collar;
     if (s.garment) garment = s.garment;
     if (s.circleAngle) circleAngle = s.circleAngle;
     if (typeof s.seamOn === "boolean") {
@@ -178,6 +194,7 @@
       els.btnSeam.textContent = seamOn ? "縫い代あり" : "縫い代なし";
     }
     document.querySelectorAll("[data-garment]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.garment === garment)));
+    document.querySelectorAll("[data-collar]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.collar === collar)));
     document.querySelectorAll("[data-angle]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.angle) === circleAngle)));
     render();
   }

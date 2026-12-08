@@ -118,6 +118,8 @@ const DEFAULTS = {
   skirtLength: 6,         // スカート丈 cm（ウエストから裾まで）
   gatherRatio: 2,         // ギャザー倍率（スカートの布幅 = ウエスト周り × この倍率）
   circleAngle: 360,       // サーキュラースカートの広がり角度（度）: 360=全円 270=3/4円 180=半円 90=1/4円
+  collar: "none",         // 衿: "none" | "round"（丸衿）| "regular"（レギュラーカラー）
+  collarWidth: 1.8,       // 衿の幅 cm（丸衿=衿幅、レギュラー=台衿＋上衿の合計）
 };
 
 function computePattern(input = {}) {
@@ -437,6 +439,99 @@ function computePattern(input = {}) {
     }
   }
 
+  /* --- 衿（オプション） ---
+     衿ぐり1周（前弧＋袖の上辺＋後弧＋袖の上辺）の半分を1枚とし、左右2枚で付ける。
+     背中心で開き（身頃の開きと続く）、前中心で左右が合う。
+     平らに置いた製図（衿の付け線）: 後ろ弧（中心→端）→ 袖の上辺 → 前弧（端→中心）
+     をつないだ曲線を内側の線とし、幅ぶん外側へ広げた線を外側の線とする。
+     外側の法線は、肩の角で急に折れないよう前後の点からなだらかに取る。 */
+  let collarInfo = null;
+  if (o.collar === "round" || o.collar === "regular") {
+    const stw = o.sleeveTopWidth;
+    const cw = clamp(o.collarWidth, 0.8, 4);
+    const half = Math.floor(neckArcF.length / 2); // 弧の中心のインデックス
+    /* 付け線は接線が連続するようにつなぐ（肩の所でヘアピン状に折れると
+       付け線も外側の線も破綻するため）:
+       後ろ弧（中心→端）の端の接線方向に袖の上辺ぶん進み、そこへ前弧の端を
+       接線をそろえて回転接続し、前弧を端→中心へたどる。 */
+    const backHalf = neckArcB.slice(half).map((p) => ({ x: p.x - cx, y: p.y })); // 後ろ弧: 中心→右端
+    const bEnd = backHalf[backHalf.length - 1], bPrev = backHalf[backHalf.length - 2];
+    const bl = Math.hypot(bEnd.x - bPrev.x, bEnd.y - bPrev.y) || 1;
+    const dS = { x: (bEnd.x - bPrev.x) / bl, y: (bEnd.y - bPrev.y) / bl }; // 袖の上辺の方向
+    const sleeveEnd = { x: bEnd.x + dS.x * stw, y: bEnd.y + dS.y * stw };
+    const frontRaw = neckArcF.slice(half).map((p) => ({ x: p.x - cx, y: -p.y })); // 前弧: 中心→右端（反対側へ）
+    const fEnd = frontRaw[frontRaw.length - 1], fPrev = frontRaw[frontRaw.length - 2];
+    const fl2 = Math.hypot(fEnd.x - fPrev.x, fEnd.y - fPrev.y) || 1;
+    const tF = { x: (fEnd.x - fPrev.x) / fl2, y: (fEnd.y - fPrev.y) / fl2 }; // 前弧の端の接線（中心→端）
+    const ang = Math.atan2(dS.y, dS.x) - Math.atan2(-tF.y, -tF.x); // 端→中心の進行方向を dS にそろえる回転
+    const ca = Math.cos(ang), sa2 = Math.sin(ang);
+    const frontTravel = frontRaw.map((p) => {
+      const vx = p.x - fEnd.x, vy = p.y - fEnd.y;
+      return { x: sleeveEnd.x + vx * ca - vy * sa2, y: sleeveEnd.y + vx * sa2 + vy * ca };
+    }).reverse(); // 端→中心
+    const inner = [...backHalf, sleeveEnd, ...frontTravel.slice(1)];
+    // 累積長と、広い窓で取った接線→外向き法線
+    const cum = [0];
+    for (let i = 1; i < inner.length; i++) cum.push(cum[i - 1] + Math.hypot(inner[i].x - inner[i - 1].x, inner[i].y - inner[i - 1].y));
+    const totalLen = cum[cum.length - 1];
+    const at = (s) => { // 弧長 s の位置の点
+      let j = 1; while (j < cum.length - 1 && cum[j] < s) j++;
+      const t = (s - cum[j - 1]) / Math.max(cum[j] - cum[j - 1], 1e-9);
+      return { x: inner[j - 1].x + (inner[j].x - inner[j - 1].x) * t, y: inner[j - 1].y + (inner[j].y - inner[j - 1].y) * t };
+    };
+    const outerAt = (i, w) => {
+      const s = cum[i], s0 = Math.max(0, s - 0.9), s1 = Math.min(totalLen, s + 0.9);
+      const p0 = at(s0), p1 = at(s1);
+      let tx = p1.x - p0.x, ty = p1.y - p0.y;
+      const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      return { x: inner[i].x - ty * w, y: inner[i].y + tx * w }; // 進行方向の右側が外側
+    };
+    const isRound = o.collar === "round";
+    const outer = inner.map((p, i) => {
+      let w = cw;
+      if (isRound) { // 丸衿: 前中心に向けて幅をなだらかに細く（丸い前端。先端は少し残して裁ち切り線が尖らないように）
+        const remain = totalLen - cum[i];
+        if (remain < 1.3) { const t = Math.max(remain / 1.3, 0); w = cw * (0.18 + 0.82 * (t * t * (3 - 2 * t))); }
+      }
+      return outerAt(i, w);
+    });
+    const standH = isRound ? 0 : Math.min(0.7, cw * 0.32); // レギュラーの台衿の高さ
+    const foldLine = isRound ? null : inner.map((p, i) => outerAt(i, standH));
+    const mkCollar = (name, tf) => {
+      const pts = [...inner, ...[...outer].reverse()].map(tf);
+      const piece = {
+        id: "collar", name, count: "1枚",
+        pts, fill: "#ffffff",
+        grainX: pts.reduce((s2, p) => s2 + p.x, 0) / pts.length,
+        grainY0: Math.min(...pts.map((p) => p.y)) + 0.5, grainY1: Math.max(...pts.map((p) => p.y)) - 0.5,
+        labelY: Math.max(...pts.map((p) => p.y)) - 0.4,
+        seams: [
+          seam("neck", inner.map(tf)),
+          seam("back", [tf(outer[0]), tf(inner[0])]), // 背中心の端（身頃の開きと続く）
+        ],
+        notches: [tf(inner[half])], // 衿ぐり端（肩の位置）の目安
+      };
+      if (foldLine) { // レギュラーカラーの折り線（台衿と上衿の境目）を破線ガイドで
+        const fl = foldLine.map(tf);
+        piece.guides = fl.slice(1).map((p, i) => ({ x1: fl[i].x, y1: fl[i].y, x2: p.x, y2: p.y }));
+      }
+      return piece;
+    };
+    pieces.push(mkCollar("衿（右）", (p) => ({ x: p.x, y: p.y })));
+    // 左半分は「後ろ中心と前中心を結ぶ線」で折り返した鏡像
+    const P0 = inner[0], P1 = inner[inner.length - 1];
+    const dx = P1.x - P0.x, dy = P1.y - P0.y, dd = dx * dx + dy * dy || 1;
+    const reflect = (p) => {
+      const t = ((p.x - P0.x) * dx + (p.y - P0.y) * dy) / dd;
+      const qx = P0.x + dx * t, qy = P0.y + dy * t;
+      return { x: 2 * qx - p.x, y: 2 * qy - p.y };
+    };
+    const left = mkCollar("衿（左）", reflect);
+    left.pts.reverse(); // 鏡像で巻き方向が逆になるので戻す
+    pieces.push(left);
+    collarInfo = { type: o.collar, width: cw, innerLen: totalLen, stand: standH };
+  }
+
   for (const p of pieces) {
     p.cutPts = sa > 0 ? offsetPolygon(p.pts, sa) : null;
     // 輪（折り）の辺は縫い代を付けない: 折り線上の裁ち切り点を正しい位置に戻す
@@ -463,6 +558,7 @@ function computePattern(input = {}) {
     },
     pieces, warnings,
     garment: o.garment, skirt: skirtInfo, // ワンピース情報（tshirt のとき skirt は null）
+    collar: collarInfo, // 衿情報（衿なしのとき null）
     seamTypes: SEAM_TYPES, // 凡例用（種別 → ラベルと色）
   };
 }

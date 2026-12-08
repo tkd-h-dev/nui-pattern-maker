@@ -60,6 +60,14 @@
         <button type="button" data-garment="gather" aria-pressed="false">ワンピース（ギャザー）</button>
         <button type="button" data-garment="circle" aria-pressed="false">ワンピース（サーキュラー）</button>
       </div>
+      <div class="field">
+        <span>衿 <span class="hint">付けると衿のパーツが増えます</span></span>
+        <div class="sizes" role="group" aria-label="衿の種類">
+          <button type="button" data-collar="none" aria-pressed="true">なし</button>
+          <button type="button" data-collar="round" aria-pressed="false">丸衿</button>
+          <button type="button" data-collar="regular" aria-pressed="false">レギュラーカラー</button>
+        </div>
+      </div>
       <label for="inSkirtLen">スカート丈 <span class="hint">cm・ワンピース用（着丈がウエスト位置）</span></label><input id="inSkirtLen" type="number" step="0.5" min="2" value="6">
       <label for="inGather">ギャザー倍率 <span class="hint">スカートの布幅＝ウエスト×倍率</span></label><input id="inGather" type="number" step="0.1" min="1.2" max="3.5" value="2">
       <div class="field">
@@ -73,6 +81,7 @@
       </div>
       <details class="opts">
         <summary>オプション：衿の形の微調整</summary>
+        <label for="inCollarW">衿の幅 <span class="hint">cm・レギュラーは台衿＋上衿の合計</span></label><input id="inCollarW" type="number" step="0.1" min="0.8" max="4" value="1.8">
         <label for="inNeckDepth">首ぐりの深さ・共通 <span class="hint">cm・＋で深く −で浅く（前後いっしょ）</span></label><input id="inNeckDepth" type="number" step="0.1" min="-1.5" max="1.5" value="0">
         <label for="inNeckDepthF">首ぐりの深さ・前だけ <span class="hint">cm・共通に上乗せ</span></label><input id="inNeckDepthF" type="number" step="0.1" min="-1.5" max="1.5" value="0">
         <label for="inNeckDepthB">首ぐりの深さ・後ろだけ <span class="hint">cm・共通に上乗せ</span></label><input id="inNeckDepthB" type="number" step="0.1" min="-1.5" max="1.5" value="0">

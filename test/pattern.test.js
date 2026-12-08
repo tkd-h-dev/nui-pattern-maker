@@ -442,6 +442,26 @@ test("表紙ページはなく、型紙ページに5cmチェックがある", ()
   assert.ok(/<rect[^>]*width="5" height="1"/.test(svg) || svg.includes('width="5"'), "型紙ページのスケール帯に5cmチェック");
 });
 
+test("衿オプション: 丸衿とレギュラーカラー（付け線が衿ぐり半周と一致）", () => {
+  assert.equal(computePattern({}).pieces.filter((p) => p.id === "collar").length, 0, "既定は衿なし");
+  for (const type of ["round", "regular"]) {
+    const r = computePattern({ collar: type, collarWidth: type === "round" ? 1.8 : 2.4 });
+    const cs = r.pieces.filter((p) => p.id === "collar");
+    assert.equal(cs.length, 2, `${type} は左右2枚`);
+    for (const c of cs) {
+      const innerLen = polyLen(c.seams.find((s) => s.type === "neck").pts);
+      assert.ok(Math.abs(innerLen - r.Ne / 2) < 0.15, `${type} の付け線 ${innerLen} が衿ぐり半周 ${r.Ne / 2} と合う`);
+      assert.equal(c.seams.filter((s) => s.type === "back").length, 1, "背中心の端が1つ");
+    }
+    if (type === "regular") assert.ok(cs[0].guides && cs[0].guides.length > 10, "レギュラーには折り線ガイドがある");
+    if (type === "round") assert.ok(!cs[0].guides, "丸衿に折り線はない");
+    assert.ok(Math.abs(r.collar.innerLen - r.Ne / 2) < 0.15, "衿情報の付け線長も一致");
+  }
+  const fs = require("fs");
+  const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  assert.ok(html.includes('data-collar="round"') && html.includes('data-collar="regular"') && html.includes('id="inCollarW"'), "画面に衿ボタンと衿幅入力がある");
+});
+
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {
   const fs = require("fs");
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
