@@ -8,6 +8,7 @@
   const els = {
     chest: $("inChest"), length: $("inLength"), neck: $("inNeck"), arm: $("inArm"),
     sleeve: $("inSleeve"), ease: $("inEase"), seam: $("inSeam"),
+    neckDepth: $("inNeckDepth"), neckRound: $("inNeckRound"),
     preview: $("preview"), specs: $("specs"), warnings: $("warnings"),
     pdfStatus: $("pdfStatus"), btnSeam: $("btnSeam"),
   };
@@ -25,6 +26,7 @@
       chest: num(els.chest, 28.5), length: num(els.length, 6), neck: num(els.neck, 20),
       arm: num(els.arm, 8), sleeveLength: num(els.sleeve, 3),
       easePct: num(els.ease, 10), seamAllowance: num(els.seam, 0.7), seamOn,
+      neckDepthAdj: num(els.neckDepth, 0), neckRoundness: num(els.neckRound, 0.35),
     };
   }
 
@@ -87,7 +89,7 @@
     return r;
   }
 
-  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.seam]) {
+  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.seam, els.neckDepth, els.neckRound]) {
     el.addEventListener("input", render);
   }
   els.btnSeam.addEventListener("click", () => {
@@ -101,6 +103,7 @@
       const p = PRESETS[btn.dataset.preset];
       els.chest.value = p.chest; els.length.value = p.length; els.neck.value = p.neck;
       els.arm.value = p.arm; els.sleeve.value = p.sleeve;
+      els.neckDepth.value = 0; els.neckRound.value = 0.35; // 形の微調整はプリセットで初期値に戻す
       document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       render();
     });

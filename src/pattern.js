@@ -105,6 +105,8 @@ const DEFAULTS = {
   // 形の調整値。形を変えたいときはまずここを触る
   raglanDepthRatio: 0.45, // 脇の深さ（首元から脇までの縦）= 腕回り(ゆとり後) × この比率
   neckDepthRatio: 0.20,   // 首ぐり深さ = 首幅 × この比率（前後共通。深くすると衿が開きすぎる）
+  neckDepthAdj: 0,        // 首ぐりの深さの微調整 cm（＋で深く、−で浅く。画面から変更可）
+  neckRoundness: 0.35,    // 衿ぐりの丸み（ベジェ制御点の寄せ具合。大きいほど端がなだらかで丸い。画面から変更可）
   sleeveTopWidth: 1.0,    // 袖の上辺（首側）の幅 cm。小さいほど首元に集まる
   velcroOverlap: 1.5,     // 後身頃の重なり代の幅（左右が重なる帯の幅）cm。マジックテープ用
 };
@@ -131,7 +133,7 @@ function computePattern(input = {}) {
      身頃1枚の弧の目標 = Ne/2 − 袖の上辺の幅。その弧長になるよう
      首幅の半分 neckA を解く（袖の上辺の分を差し引かないと衿が開きすぎる） */
   const neckArcTarget = Ne / 2 - o.sleeveTopWidth;
-  const neckDepthOf = (a) => a * o.neckDepthRatio * 2; // 深さ = 幅(2a) × 比率
+  const neckDepthOf = (a) => Math.max(0.35, a * o.neckDepthRatio * 2 + clamp(o.neckDepthAdj, -1.5, 1.5)); // 深さ = 幅(2a) × 比率 ＋ 微調整
   /* 首ぐりの曲線は左右2本の3次ベジェ。
      半楕円だと端の接線が真下を向き、なだらかなラグラン線と鋭角にぶつかって
      衿の両端が尖る（縫い代の裁ち切り線はさらに尖って見える）。
@@ -150,7 +152,7 @@ function computePattern(input = {}) {
     return pts;
   };
   const neckCurveOf = (a) => {
-    const d = neckDepthOf(a), k = 0.35; // 制御点の内側への寄せ具合（端の接線の角度を決める）
+    const d = neckDepthOf(a), k = clamp(o.neckRoundness, 0.1, 0.7); // 制御点の内側への寄せ具合（端の接線の角度を決める）
     const left = cubicBez({ x: cx - a, y: 0 }, { x: cx - a + k * a, y: d * 0.95 }, { x: cx - k * a, y: d }, { x: cx, y: d }, 16);
     const right = cubicBez({ x: cx, y: d }, { x: cx + k * a, y: d }, { x: cx + a - k * a, y: d * 0.95 }, { x: cx + a, y: 0 }, 16);
     return left.concat(right.slice(1));

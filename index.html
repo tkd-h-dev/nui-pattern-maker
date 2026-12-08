@@ -45,6 +45,8 @@
       <label for="inSleeve">袖丈 <span class="hint">脇の下から袖口まで・cm</span></label><input id="inSleeve" type="number" step="0.5" value="3">
       <label for="inEase">ゆとり <span class="hint">%</span></label><input id="inEase" type="number" step="1" value="10">
       <label for="inSeam">縫い代 <span class="hint">cm</span></label><input id="inSeam" type="number" step="0.1" value="0.7">
+      <label for="inNeckDepth">首ぐりの深さ調整 <span class="hint">cm・＋で深く −で浅く</span></label><input id="inNeckDepth" type="number" step="0.1" min="-1.5" max="1.5" value="0">
+      <label for="inNeckRound">衿ぐりの丸み <span class="hint">0.1〜0.7・大きいほど丸く なだらか</span></label><input id="inNeckRound" type="number" step="0.05" min="0.1" max="0.7" value="0.35">
       <div class="row">
         <button type="button" id="btnSeam" aria-pressed="true">縫い代あり</button>
       </div>

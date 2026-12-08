@@ -102,6 +102,33 @@ test("裁ち切り線が尖らない（縫い代の角が突き出しすぎな�
   }
 });
 
+test("首ぐりの深さ調整が効き、衿ぐり1周の一致は保たれる", () => {
+  const base = computePattern({});
+  const deep = computePattern({ neckDepthAdj: 0.5 });
+  const shallow = computePattern({ neckDepthAdj: -0.5 });
+  assert.ok(deep.neckD > base.neckD + 0.2, `深さ調整+0.5: ${base.neckD} → ${deep.neckD}`);
+  assert.ok(shallow.neckD < base.neckD - 0.2, `深さ調整-0.5: ${base.neckD} → ${shallow.neckD}`);
+  assert.ok(deep.lengths.neckDiff < 0.05 && shallow.lengths.neckDiff < 0.05, "深さを変えても衿ぐり1周は首回りに合う");
+});
+
+test("衿ぐりの丸み調整で端の角の柔らかさが変わり、1周の一致は保たれる", () => {
+  const cornerAngle = (r) => {
+    const front = r.pieces.find((p) => p.id === "body");
+    const corner = { x: r.Wb / 2 + r.neckW / 2, y: 0 };
+    const idx = front.pts.findIndex((p) => Math.abs(p.x - corner.x) < 1e-9 && Math.abs(p.y) < 1e-9);
+    const n = front.pts.length;
+    const prev = front.pts[(idx - 1 + n) % n], next = front.pts[(idx + 1) % n];
+    const v1 = { x: prev.x - corner.x, y: prev.y - corner.y };
+    const v2 = { x: next.x - corner.x, y: next.y - corner.y };
+    const cos = (v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y));
+    return Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+  };
+  const sharp = computePattern({ neckRoundness: 0.15 });
+  const round = computePattern({ neckRoundness: 0.65 });
+  assert.ok(cornerAngle(round) > cornerAngle(sharp) + 5, `丸み大で角が柔らかくなる: ${cornerAngle(sharp).toFixed(0)}° → ${cornerAngle(round).toFixed(0)}°`);
+  assert.ok(sharp.lengths.neckDiff < 0.05 && round.lengths.neckDiff < 0.05, "丸みを変えても衿ぐり1周は合う");
+});
+
 test("首ぐりが開きすぎない（幅・深さの上限）", () => {
   const r = computePattern({}); // 基準サイズ
   assert.ok(r.neckW <= r.Wb * 0.58, `首ぐり幅 ${r.neckW} が身頃幅 ${r.Wb} に対して広すぎる`); // ベジェ版は半楕円版より約0.25cm広い
