@@ -251,6 +251,10 @@
   $("btnSavePreset").addEventListener("click", () => {
     const name = presetNameEl.value.trim();
     if (!name) { presetMsgEl.textContent = "名前を入れてから保存してください。"; return; }
+    if (name in presetMap && !window.confirm(`「${name}」はすでに保存されています。上書きしますか？`)) {
+      presetMsgEl.textContent = "上書きをやめました。";
+      return;
+    }
     const existed = name in presetMap;
     presetMap[name] = collectSettings();
     persistPresets();
