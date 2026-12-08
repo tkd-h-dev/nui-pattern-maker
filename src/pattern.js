@@ -1,18 +1,20 @@
 /**
  * ぬいぐるみ用Tシャツ型紙 — 型紙計算コア
  *
- * 仕様（2026-12-01 改訂）:
+ * 仕様（2026-12-08 改訂: ラグランベース）:
+ * - 対象のぬいは肩がなく頭と胴が丸くつながり、腕が真横に出ている体型。
+ *   肩の縫い目を取る場所がないため、セットイン（別袖＋袖ぐり）はやめて
+ *   ラグランをベースにする（docs/shape.md 参照）。
  * - 身頃は前・後で同形の1パーツ（ぬいは前後で体型が変わることが少ないため）。
- *   首ぐりも前後共通。身頃パーツを2枚作って使う。
- * - 袖は肩で分ける別袖（セットイン）。
- * - 袖ぐりは「身体の中心側へ凹んだカーブ」にする。
- *   最初の版は肩先→脇への1/4楕円で、カーブが外側（肩の角側）へ膨らんでしまい
- *   袖の付け根がうまく収まらなかった。
- *   改訂版は、肩点と脇点（どちらも脇の辺上）を結び、途中で中心側へ
- *   最も深く凹む曲線にする（docs/shape.md 参照）。
+ *   首ぐりも前後共通。身頃パーツを2枚作って使う。ダーツなし。
+ * - 身頃の輪郭: 首ぐりの端から脇まで斜めに「ラグラン線」を引き、
+ *   脇から裾までは縦まっすぐ。肩線・袖ぐりはない。
+ * - 袖は左右対称の1パーツ。上辺（首側の短い辺）から脇までラグラン線が下り、
+ *   脇の下から袖口までが袖丈。2枚とも同じ向きでよい（反転不要）。
  * - 縫い合わせる辺の長さは必ず一致させる:
- *   袖山の弧長は、袖ぐり1周（身頃の袖ぐり弧×前後2枚）の長さに
- *   数値計算で一致させる（袖山の高さを二分探索で解く）。
+ *   身頃のラグラン線と袖のラグラン線は、同じ長さ Lr になるよう
+ *   袖側の落ち寸法（drop）を数値計算で決める。
+ *   首ぐり弧は、弧長が首回りの半分（身頃1枚分）に一致するよう首幅を解く。
  * - 寸法はすべて cm。座標は型紙の左上原点、yは下向き（SVGと同じ）。
  */
 "use strict";
@@ -35,6 +37,16 @@ function bbox(pts) {
     x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
   }
   return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+}
+
+/** a→b の直線を n 分割した点列（両端を含む） */
+function linePts(a, b, n = 6) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  }
+  return pts;
 }
 
 /** 半楕円の弧の点列（中心 cx,cy / 半幅 a / 深さ b / 角度 t0→t1） */
@@ -75,89 +87,6 @@ function offsetPolygon(pts, d) {
   return out;
 }
 
-/* ---------- 袖ぐり（中心側へ凹むカーブ） ---------- */
-/**
- * 肩点 (0,0) から脇点 (0,depth) へ、中心側（+x方向）へ凹む曲線の点列を返す。
- * x(t) = scoop * sin^2(pi*t),  y(t) = depth * t   (t: 0→1)
- * - 両端では x=0（脇の辺上）で、接線は縦向き → 肩線／脇線へなめらかにつながる
- * - t=0.5 で凹みが最大（= scoop）になり、中心側へ最も食い込む
- * - 最初の版の1/4楕円（外側へ膨らむ）とは膨らむ向きが逆
- */
-function armholeArc(depth, scoop, n = 32) {
-  const pts = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const s = Math.sin(Math.PI * t);
-    pts.push({ x: scoop * s * s, y: depth * t });
-  }
-  return pts;
-}
-
-/** 3次ベジェ曲線の点列 */
-function cubicBezier(p0, p1, p2, p3, n) {
-  const pts = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, u = 1 - t;
-    pts.push({
-      x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-      y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
-    });
-  }
-  return pts;
-}
-
-/**
- * 袖山の点列（左脇下→山頂→右脇下。yは下向きで山頂が0）。
- *
- * 半楕円（半円状）ではなく、正規分布のように見える「ベル型」にする。
- * 人間用の袖山も、ぬい服の公開型紙（ぬいぺ・りんごぽん）もこの形で、
- * 半楕円とは次の点が違う（docs/shape.md 参照）:
- * - 頂点付近は接線が水平で、平らに近い（半楕円は頂点の曲率が最大で丸い）
- * - 下部（脇下側）に変曲点があり、上部は凸・下部はわずかに凹になる
- *   （半楕円は全体が凸で変曲点がない）
- * - 端部はほぼ垂直に袖下線へつながる
- * 片側を2本の3次ベジェ（上部＝頂点→変曲点、下部＝変曲点→脇下）で描き、
- * 左右対称にする（ぬい用は前後の非対称を省略してよい）。
- * 変曲点の位置: 高さは山の下から約30%、幅は端から約28%（初期値）。
- */
-function sleeveCapArc(width, capHeight) {
-  const hw = width / 2, H = capHeight;
-  const top = { x: hw, y: 0 };
-  const infl = { x: hw + hw * 0.72, y: H * 0.70 };   // 変曲点（右半分）
-  const end = { x: width, y: H };                    // 右脇下
-  const upper = cubicBezier(
-    top,
-    { x: top.x + hw * 0.45, y: 0 },                  // 頂点の接線は水平＝平らな頂上
-    { x: infl.x - hw * 0.20, y: infl.y - H * 0.18 },
-    infl, 24
-  );
-  const lower = cubicBezier(
-    infl,
-    { x: infl.x + hw * 0.06, y: infl.y + H * 0.20 }, // 変曲点からはほぼ縦に落ち、わずかに凹む
-    { x: end.x, y: end.y - H * 0.25 },               // 端部は垂直に袖下へ
-    end, 16
-  );
-  const right = [...upper, ...lower.slice(1)];       // 山頂→右脇下
-  const left = right.slice(1).reverse().map((p) => ({ x: width - p.x, y: p.y })); // 左脇下→（山頂の手前まで）
-  return [...left, ...right];
-}
-
-/**
- * 袖山の弧長が target になる capHeight を二分探索で解く。
- * 弧長は capHeight に対して単調増加（0 のとき width と一致）なので必ず解ける。
- */
-function solveCapHeight(width, target, tol = 0.005) {
-  if (target <= width) return 0;
-  let lo = 0, hi = width;
-  for (let i = 0; i < 80; i++) {
-    const mid = (lo + hi) / 2;
-    const len = polyLen(sleeveCapArc(width, mid, 48));
-    if (Math.abs(len - target) < tol) return mid;
-    if (len < target) lo = mid; else hi = mid;
-  }
-  return (lo + hi) / 2;
-}
-
 /* ---------- 型紙計算 ---------- */
 const DEFAULTS = {
   // 基準サイズ = ユーザーのぬいの実寸（2026-12-08）
@@ -165,14 +94,14 @@ const DEFAULTS = {
   length: 6,        // 着丈
   neck: 20,         // 首回り
   arm: 8,           // 腕回り
-  sleeveLength: 3,  // 袖丈（袖山頂点から袖口まで）
+  sleeveLength: 3,  // 袖丈（脇の下から袖口まで）
   easePct: 10,      // ゆとり %
   seamAllowance: 0.7,
   seamOn: true,
-  // 形の調整値（比率）。形を変えたいときはまずここを触る
-  armholeDepthRatio: 0.52, // 袖ぐり深さ = 腕回り(ゆとり後) × この比率
-  scoopRatio: 0.10,        // 袖ぐりの中心側への凹み = 腕回り(ゆとり後) × この比率（ゆるやかなカーブにする。深くすると身頃がくびれて袖が付けられない）
-  neckDepthRatio: 0.25,    // 首ぐり深さ = 首幅 × この比率（前後共通）
+  // 形の調整値。形を変えたいときはまずここを触る
+  raglanDepthRatio: 0.45, // 脇の深さ（首元から脇までの縦）= 腕回り(ゆとり後) × この比率
+  neckDepthRatio: 0.25,   // 首ぐり深さ = 首幅 × この比率（前後共通）
+  sleeveTopWidth: 1.0,    // 袖の上辺（首側）の幅 cm。小さいほど首元に集まる
 };
 
 function computePattern(input = {}) {
@@ -181,7 +110,7 @@ function computePattern(input = {}) {
   const L = clamp(o.length, 4, 60);
   const N = clamp(o.neck, 6, 80);
   const A = clamp(o.arm, 4, 50);
-  const SL = clamp(o.sleeveLength, 2, 40);
+  const SL = clamp(o.sleeveLength, 1, 40);
   const ease = clamp(o.easePct, 0, 30);
   const sa = o.seamOn ? clamp(o.seamAllowance, 0.3, 2) : 0;
   const f = 1 + ease / 100;
@@ -189,7 +118,8 @@ function computePattern(input = {}) {
   const warnings = [];
 
   const Wb = Be / 2; // 身頃幅（前・後とも同じ）
-  const slope = clamp(Wb * 0.045, 0.4, 0.9); // 肩の傾斜
+  const cx = Wb / 2;
+  const Ws = Ae;     // 袖幅（付け根＝出来上がり腕回り）
 
   /* 首ぐり（前後共通）: 半楕円の弧長が Ne/2（首回りの半分＝身頃1枚分）に
      一致するよう首幅の半分 neckA を解く */
@@ -203,73 +133,91 @@ function computePattern(input = {}) {
     }
     neckA = (lo + hi) / 2;
   }
-  const maxA = Wb / 2 - 0.9; // 肩が最低0.9cm残る範囲
+  const maxA = Wb / 2 - 1.2; // ラグラン線の横の余地を最低1.2cm残す範囲
   let neckClamped = false;
   if (neckA > maxA) { neckA = Math.max(maxA, 1.2); neckClamped = true; }
   const neckW = neckA * 2, neckD = neckDepthOf(neckA);
-  if (neckClamped) warnings.push("首回りが大きいため、肩幅を確保できるよう首ぐりを少し狭く調整しました。");
+  if (neckClamped) warnings.push("首回りが大きいため、ラグラン線の余地を確保できるよう首ぐりを少し狭く調整しました。");
+  const neckArc = ellipseArc(cx, 0, neckA, neckD, Math.PI, 0, 24); // 首ぐり（左→右、下へ膨らんで戻る）
+  const neckArcLen = polyLen(neckArc);
 
-  /* 袖ぐり: 深さと、中心側への凹み */
-  const depth = Ae * o.armholeDepthRatio;
-  const scoop = Math.min(Ae * o.scoopRatio, Wb / 2 - 1); // 中心を越えない範囲
-  const sideLen = L - slope - depth; // 脇線の長さ（脇点→裾、縦まっすぐ）
-  if (sideLen < 1.5) warnings.push(`着丈に対して袖ぐりが深く、脇がほとんど残りません（縦 ${Math.max(sideLen, 0).toFixed(1)}cm）。着丈を長くするか、腕回りを小さくすると縫いやすくなります。`);
+  /* ラグラン線:
+     身頃側は「首ぐりの端 (cx±neckA, 0) → 脇 (Wb, D)」の直線。
+     横の距離 runB と縦 D から長さ Lr が決まる。
+     袖側は横の距離 runS が違う（袖幅から決まる）ので、長さが Lr と
+     一致するよう縦の落ち dropS を解く。 */
+  const runB = Wb / 2 - neckA;
+  const topHalf = o.sleeveTopWidth / 2;
+  const runS = Ws / 2 - topHalf;
+  // 袖側で解けるための最小の深さ（ラグラン線が袖の横幅より長くないと解けない）
+  const minD = Math.sqrt(Math.max(0, Math.pow(runS + 0.6, 2) - runB * runB));
+  let D = Ae * o.raglanDepthRatio;
+  if (D < minD) D = minD;
+  if (D > L - 1.0) D = Math.max(L - 1.0, minD); // 脇線を最低1cm残したいが、解けない場合は長さ優先
+  const Lr = Math.hypot(runB, D);
+  const dropS = Math.sqrt(Math.max(Lr * Lr - runS * runS, 0.04));
+  const sideLen = L - D; // 脇線の長さ（脇→裾、縦まっすぐ）
+  if (sideLen < 1.2) warnings.push(`着丈に対して脇が深く、脇の縫い線がほとんど残りません（縦 ${Math.max(sideLen, 0).toFixed(1)}cm）。着丈を長くするか、腕回りを小さくすると縫いやすくなります。`);
 
   /* --- 身頃（前後同形・1パーツ） ---
-     輪郭: 首ぐり右端 → 右肩 → 右袖ぐり（中心側へ凹む）→ 右脇 → 裾 → 左脇
-           → 左袖ぐり → 左肩 → 首ぐり左端 → 首ぐり弧 → 閉じる */
-  const cx = Wb / 2;
-  const arcR = armholeArc(depth, scoop); // 左袖ぐり用（肩→脇、xは中心側への食い込み量）
+     輪郭: 首ぐり右端 →（ラグラン線）→ 右脇 → 裾 → 左脇 →（ラグラン線）
+           → 首ぐり左端 → 首ぐり弧 → 閉じる */
+  const ragR = linePts({ x: cx + neckA, y: 0 }, { x: Wb, y: D }, 6);
+  const ragL = linePts({ x: 0, y: D }, { x: cx - neckA, y: 0 }, 6);
   const bodyPts = [];
-  bodyPts.push({ x: cx + neckA, y: 0 });            // 首ぐり右端
-  bodyPts.push({ x: Wb, y: slope });                // 右肩点
-  for (let i = 1; i < arcR.length; i++) {           // 右袖ぐり: 肩点→脇点（中心側へ凹む）
-    bodyPts.push({ x: Wb - arcR[i].x, y: slope + arcR[i].y });
-  }
-  bodyPts.push({ x: Wb, y: L });                    // 右脇点は (Wb, slope+depth)、そこから裾へ縦
-  bodyPts.push({ x: 0, y: L });                     // 裾
-  for (let i = arcR.length - 1; i >= 1; i--) {      // 左袖ぐり: 脇点→肩点
-    bodyPts.push({ x: arcR[i].x, y: slope + arcR[i].y });
-  }
-  bodyPts.push({ x: 0, y: slope });                 // 左肩点（arcのi=0相当）
-  bodyPts.push({ x: cx - neckA, y: 0 });            // 首ぐり左端
-  const neckArc = ellipseArc(cx, 0, neckA, neckD, Math.PI, 0, 24); // 首ぐり（左→右、下へ膨らんで戻る）
-  for (let i = 1; i < neckArc.length - 1; i++) bodyPts.push(neckArc[i]); // 両端は既にある点と重なるので除く
+  bodyPts.push({ x: cx + neckA, y: 0 });                 // 首ぐり右端
+  for (let i = 1; i < ragR.length; i++) bodyPts.push(ragR[i]); // 右ラグラン線 → 右脇 (Wb, D)
+  bodyPts.push({ x: Wb, y: L });                          // 右脇 → 裾
+  bodyPts.push({ x: 0, y: L });                           // 裾
+  for (let i = 0; i < ragL.length; i++) bodyPts.push(ragL[i]); // 左脇 (0, D) → 左ラグラン線 → 首ぐり左端
+  for (let i = 1; i < neckArc.length - 1; i++) bodyPts.push(neckArc[i]); // 首ぐり弧（両端は既にある点と重なるので除く）
 
-  const armholeLen = polyLen(arcR);        // 身頃1枚の袖ぐり弧（片側）
-  const armholeLoopLen = armholeLen * 2;   // 袖ぐり1周 = 前身頃の弧 + 後身頃の弧
+  const raglanBodyLen = polyLen(ragR);
 
-  /* --- 袖（別袖・セットイン） ---
-     袖山の弧長が袖ぐり1周と一致するよう、袖山の高さを解く */
-  const Ws = Ae; // 袖幅（出来上がり腕回り）
-  const capHeight = solveCapHeight(Ws, armholeLoopLen);
-  const capPts = sleeveCapArc(Ws, capHeight);
-  const capLen = polyLen(capPts);
-  const taper = Ws * 0.07;
-  const sleevePts = [
-    ...capPts,
-    { x: Ws - taper, y: SL },
-    { x: taper, y: SL },
-  ];
-  if (SL - capHeight < 1.5) warnings.push("袖丈に対して袖山が高いため、袖の直線部分がほとんどありません。袖丈を長くすると作りやすくなります。");
+  /* --- 袖（ラグラン・左右対称の1パーツ） ---
+     輪郭: 上辺左端 → 上辺右端 →（ラグラン線）→ 右脇 → 袖口右 → 袖口左
+           → 左脇 →（ラグラン線）→ 上辺左端
+     袖丈 SL は脇の下から袖口までの長さ。袖口は付け根より少し細くするが、
+     腕（実寸 A）が通る幅は確保する。 */
+  // 袖口の絞りは、腕の実寸×1.02 を下回らない範囲で付ける（ゆとりが小さいときは絞らない）
+  const taperX = Math.min(Ws * 0.03, Math.max(0, (Ae - A * 1.02) / 2));
+  const cuffY = dropS + SL;
+  const cuffWidth = Ws - taperX * 2;
+  if (cuffWidth < A) warnings.push("袖口が腕の太さより細くなります。ゆとりを増やすと通りやすくなります。");
+  const T1 = { x: Ws / 2 - topHalf, y: 0 }, T2 = { x: Ws / 2 + topHalf, y: 0 };
+  const U1 = { x: 0, y: dropS }, U2 = { x: Ws, y: dropS };
+  const sRagR = linePts(T2, U2, 6);
+  const sRagL = linePts(U1, T1, 6);
+  const sleevePts = [];
+  sleevePts.push(T1, T2);
+  for (let i = 1; i < sRagR.length; i++) sleevePts.push(sRagR[i]); // 右ラグラン線 → 右脇
+  sleevePts.push({ x: Ws - taperX, y: cuffY });                    // 右袖口
+  sleevePts.push({ x: taperX, y: cuffY });                         // 左袖口
+  sleevePts.push(U1);                                              // 左脇
+  for (let i = 1; i < sRagL.length - 1; i++) sleevePts.push(sRagL[i]); // 左ラグラン線（両端は既にある点と重なるので除く）
+
+  const raglanSleeveLen = polyLen(sRagR);
 
   const pieces = [
     {
       id: "body", name: "身頃（前・後 同形）", count: "2枚（前1枚・後1枚、同じ型紙）",
       pts: bodyPts, fill: "#fbe7df",
-      grainX: cx, grainY0: slope + depth + 1.2, grainY1: L - 2.2, labelY: L - 1.05,
+      grainX: cx, grainY0: D + 0.5, grainY1: Math.min(Math.max(D + 0.9, L - 2.0), L - 1.15), labelY: L - 0.8,
       notches: [
-        { x: scoop, y: slope + depth / 2 },        // 左袖ぐりの合印（凹みの最深点）
-        { x: Wb - scoop, y: slope + depth / 2 },   // 右袖ぐりの合印
+        { x: (cx + neckA + Wb) / 2, y: D / 2 },   // 右ラグラン線の中点（合印）
+        { x: (cx - neckA) / 2, y: D / 2 },        // 左ラグラン線の中点（合印）
+        { x: Wb, y: D }, { x: 0, y: D },          // 脇の点
       ],
     },
     {
-      id: "sleeve", name: "袖", count: "2枚（左右反転）",
+      id: "sleeve", name: "袖（ラグラン）", count: "2枚（同じ向きで2枚）",
       pts: sleevePts, fill: "#fdf0d3",
-      grainX: Ws / 2, grainY0: capHeight + 0.9, grainY1: SL - 1.7, labelY: SL - 0.75,
+      grainX: Ws / 2, grainY0: dropS + 0.6, grainY1: cuffY - 1.5, labelY: cuffY - 0.7,
       notches: [
-        { x: Ws / 2, y: 0 }, // 袖山頂点の合印（肩線に合わせる）
-        capPts[12], capPts[36], // 袖山を4等分した位置の合印
+        { x: Ws / 2, y: 0 },                       // 上辺の中心（首元側の合印）
+        { x: (T2.x + Ws) / 2, y: dropS / 2 },      // 右ラグラン線の中点（合印）
+        { x: T1.x / 2, y: dropS / 2 },             // 左ラグラン線の中点（合印）
+        U1, U2,                                    // 脇の点
       ],
     },
   ];
@@ -281,16 +229,17 @@ function computePattern(input = {}) {
 
   return {
     inputs: { B, L, N, A, SL, ease, sa },
-    Be, Ne, Ae, Wb, Ws, slope,
+    Be, Ne, Ae, Wb, Ws,
     neckW, neckD,
-    armhole: { depth, scoop, lenPerPiece: armholeLen, loopLen: armholeLoopLen, arcPoints: arcR },
-    sleeve: { capHeight, capLen },
+    raglan: { depth: D, len: Lr, bodyLen: raglanBodyLen, sleeveLen: raglanSleeveLen, drop: dropS },
+    sleeve: { drop: dropS, topWidth: o.sleeveTopWidth, cuffWidth, totalLen: cuffY },
     lengths: {
-      armholeLoop: armholeLoopLen,
-      sleeveCap: capLen,
-      capDiff: Math.abs(capLen - armholeLoopLen),
+      raglanBody: raglanBodyLen,
+      raglanSleeve: raglanSleeveLen,
+      raglanDiff: Math.abs(raglanBodyLen - raglanSleeveLen),
+      neckArc: neckArcLen,
+      neckDiff: Math.abs(neckArcLen - Ne / 2),
       side: sideLen,
-      shoulder: Math.hypot(Wb / 2 - neckA, slope),
     },
     pieces, warnings,
   };
@@ -298,8 +247,8 @@ function computePattern(input = {}) {
 
 /* ブラウザ（global）と Node（module）の両方で使えるようにする */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { computePattern, armholeArc, sleeveCapArc, solveCapHeight, polyLen, offsetPolygon, DEFAULTS };
+  module.exports = { computePattern, polyLen, offsetPolygon, linePts, DEFAULTS };
 }
 if (typeof window !== "undefined") {
-  window.NuiPattern = { computePattern, armholeArc, sleeveCapArc, solveCapHeight, polyLen, offsetPolygon, DEFAULTS };
+  window.NuiPattern = { computePattern, polyLen, offsetPolygon, linePts, DEFAULTS };
 }

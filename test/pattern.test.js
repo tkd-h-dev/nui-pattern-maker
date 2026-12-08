@@ -1,9 +1,13 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { computePattern, armholeArc, sleeveCapArc, polyLen } = require("../src/pattern.js");
+const { computePattern, polyLen } = require("../src/pattern.js");
 
 const M = { chest: 32, length: 11, neck: 20, arm: 11, sleeveLength: 6, easePct: 10 };
+const SIZES = [M,
+  { chest: 24, length: 8, neck: 16, arm: 8, sleeveLength: 4.5, easePct: 10 },
+  { chest: 44, length: 15, neck: 26, arm: 14, sleeveLength: 8.5, easePct: 5 },
+  { chest: 28.5, length: 6, neck: 20, arm: 8, sleeveLength: 3, easePct: 10 }]; // 基準（ぬい実寸）
 
 test("身頃は前後同形の1パーツだけ（前身頃／後身頃に分かれない）", () => {
   const r = computePattern(M);
@@ -13,43 +17,64 @@ test("身頃は前後同形の1パーツだけ（前身頃／後身頃に分か�
   assert.equal(r.pieces.length, 2); // 身頃 + 袖
 });
 
-test("袖は別パーツ（セットイン）で出る", () => {
+test("袖はラグランの別パーツで出る", () => {
   const r = computePattern(M);
-  assert.ok(r.pieces.some((p) => p.id === "sleeve"));
+  const sleeve = r.pieces.find((p) => p.id === "sleeve");
+  assert.ok(sleeve);
+  assert.match(sleeve.name, /ラグラン/);
 });
 
-test("袖ぐりは身体の中心側へ凹む（両端は脇の辺上、中央が最も中心側）", () => {
-  const { depth, scoop } = computePattern(M).armhole;
-  const arc = armholeArc(depth, scoop);
-  // 両端は脇の辺上（x=0）
-  assert.ok(Math.abs(arc[0].x) < 1e-9);
-  assert.ok(Math.abs(arc[arc.length - 1].x) < 1e-9);
-  // 途中の点はすべて中心側（x>0）へ食い込み、最深点はほぼ scoop で中央の高さ
-  const maxPt = arc.reduce((a, b) => (b.x > a.x ? b : a));
-  assert.ok(maxPt.x > 1, `凹みが浅すぎる: ${maxPt.x}`);
-  assert.ok(Math.abs(maxPt.x - scoop) < 0.01, `最深点 ${maxPt.x} != scoop ${scoop}`);
-  assert.ok(Math.abs(maxPt.y - depth / 2) < depth / 10, "最深点は袖ぐりの中央の高さ付近");
-  // 旧版の1/4楕円と違い、直線（弦）より中心側にあること
-  for (const p of arc.slice(1, -1)) assert.ok(p.x > 0);
-});
-
-test("身頃に描かれた袖ぐりも中心側へ凹んでいる", () => {
+test("身頃に肩線・袖ぐりがない（首ぐりの端から脇へラグラン線が直行する）", () => {
   const r = computePattern(M);
   const body = r.pieces.find((p) => p.id === "body");
-  // 左袖ぐり区間: 裾の左端の直後〜左肩点の手前。中心側 = 身頃中心方向
-  // 左脇の辺は x=0、凹み点は x>0 にあるはず
-  const leftArcPts = body.pts.filter(
-    (p) => p.x > 0 && p.x < r.armhole.scoop + 0.01 && p.y > r.slope && p.y < r.slope + r.armhole.depth
-  );
-  assert.ok(leftArcPts.length > 5, "左袖ぐりの凹み点が見つからない");
+  const D = r.raglan.depth;
+  // 肩の角（左上・右上の隅）が輪郭に存在しない
+  assert.ok(!body.pts.some((p) => Math.abs(p.x) < 1e-9 && Math.abs(p.y) < 1e-9), "左肩の角がある");
+  assert.ok(!body.pts.some((p) => Math.abs(p.x - r.Wb) < 1e-9 && Math.abs(p.y) < 1e-9), "右肩の角がある");
+  // 脇の点（両側）が輪郭にある
+  assert.ok(body.pts.some((p) => Math.abs(p.x - r.Wb) < 1e-9 && Math.abs(p.y - D) < 1e-9), "右脇の点がない");
+  assert.ok(body.pts.some((p) => Math.abs(p.x) < 1e-9 && Math.abs(p.y - D) < 1e-9), "左脇の点がない");
+  // ラグラン線の中点付近の点がある（首ぐりの端→脇を直線で結んでいる）
+  const midX = (r.Wb / 2 + r.neckW / 2 + r.Wb) / 2;
+  assert.ok(body.pts.some((p) => Math.abs(p.x - midX) < 0.6 && Math.abs(p.y - D / 2) < 0.6), "ラグラン線の中点がない");
 });
 
-test("袖山の長さ = 袖ぐり1周の長さ（縫い合わせが合う）", () => {
-  for (const size of [M, { chest: 24, length: 8, neck: 16, arm: 8, sleeveLength: 4.5, easePct: 10 },
-                      { chest: 44, length: 15, neck: 26, arm: 14, sleeveLength: 8.5, easePct: 5 }]) {
+test("ラグラン線の長さが身頃⇔袖で一致する（縫い合わせが合う）", () => {
+  for (const size of SIZES) {
     const r = computePattern(size);
-    assert.ok(r.lengths.capDiff < 0.05, `差が大きすぎる: ${r.lengths.capDiff}cm`);
+    assert.ok(r.lengths.raglanDiff < 0.01, `差が大きすぎる: ${r.lengths.raglanDiff}cm`);
+    assert.ok(r.raglan.len > 0);
   }
+});
+
+test("首ぐり弧の長さが首回りの半分（身頃1枚分）と一致する", () => {
+  for (const size of SIZES) {
+    const r = computePattern(size);
+    assert.ok(r.lengths.neckDiff < 0.05, `差が大きすぎる: ${r.lengths.neckDiff}cm`);
+  }
+});
+
+test("袖は左右対称（反転せず同じ向きで2枚使える）", () => {
+  const r = computePattern(M);
+  const sleeve = r.pieces.find((p) => p.id === "sleeve");
+  for (const p of sleeve.pts) {
+    assert.ok(
+      sleeve.pts.some((q) => Math.abs(q.x - (r.Ws - p.x)) < 1e-9 && Math.abs(q.y - p.y) < 1e-9),
+      `対称点がない: (${p.x}, ${p.y})`
+    );
+  }
+});
+
+test("袖口を腕が通る（袖口幅 ≧ 腕の実寸）", () => {
+  for (const size of SIZES) {
+    const r = computePattern(size);
+    assert.ok(r.sleeve.cuffWidth >= size.arm - 1e-9, `袖口 ${r.sleeve.cuffWidth} < 腕 ${size.arm}`);
+  }
+});
+
+test("基準サイズでは脇線が確保できる（セットイン版の0.7cmから改善）", () => {
+  const r = computePattern({}); // 既定値=基準サイズ
+  assert.ok(r.lengths.side >= 1.5, `脇線 ${r.lengths.side}cm が短すぎる`);
 });
 
 test("ゆとりが寸法に反映される", () => {
@@ -85,53 +110,27 @@ test("身頃の輪郭が自己交差しない（首ぐりの向き含む）", ()
     }
   }
   // 首ぐりの最下点（中心・深さ neckD）が輪郭に含まれる
-  const scoopPt = pts.reduce((a, b) => (Math.abs(b.x - r.Wb / 2) < Math.abs(a.x - r.Wb / 2) ? b : a));
-  assert.ok(Math.abs(scoopPt.y - r.neckD) < 0.05, `首ぐり最下点 y=${scoopPt.y} != ${r.neckD}`);
+  const centerPt = pts.reduce((a, b) => (Math.abs(b.x - r.Wb / 2) < Math.abs(a.x - r.Wb / 2) ? b : a));
+  assert.ok(Math.abs(centerPt.y - r.neckD) < 0.05, `首ぐり最下点 y=${centerPt.y} != ${r.neckD}`);
 });
 
-test("袖山は半楕円ではなくベル型（変曲点があり、頂点が平らで、端部は垂直）", () => {
-  const W = 12, H = 3.6;
-  const pts = sleeveCapArc(W, H);
-  const topIdx = pts.reduce((a, p, i) => (p.y < pts[a].y ? i : a), 0);
-  assert.ok(Math.abs(pts[topIdx].x - W / 2) < 0.01, "頂点は中央");
-  assert.ok(Math.abs(pts[topIdx].y) < 1e-9, "頂点が山の一番上");
-  // 右半分で曲率の符号が変わる（変曲点がある）こと
-  const right = pts.slice(topIdx);
-  let signChanges = 0, prevSign = 0;
-  for (let i = 1; i < right.length - 1; i++) {
-    const a = right[i - 1], b = right[i], c = right[i + 1];
-    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-    const s = Math.sign(cross);
-    if (s !== 0 && prevSign !== 0 && s !== prevSign) signChanges++;
-    if (s !== 0) prevSign = s;
+test("袖の輪郭が自己交差しない", () => {
+  const r = computePattern(M);
+  const pts = r.pieces.find((p) => p.id === "sleeve").pts;
+  const seg = (a, b, c, d) => {
+    const d1 = (d.x - c.x) * (a.y - c.y) - (d.y - c.y) * (a.x - c.x);
+    const d2 = (d.x - c.x) * (b.y - c.y) - (d.y - c.y) * (b.x - c.x);
+    const d3 = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    const d4 = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x);
+    return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+  };
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (Math.abs(i - j) <= 1 || (i === 0 && j === n - 1)) continue;
+      assert.ok(!seg(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n]), `辺 ${i} と ${j} が交差`);
+    }
   }
-  assert.ok(signChanges >= 1, "変曲点がない（半楕円状のまま）");
-  // 頂点付近は平ら: 頂点直後の区間は縦より横の動きが大きい
-  const nearTop = right[2];
-  assert.ok(Math.abs(nearTop.y - right[0].y) < Math.abs(nearTop.x - right[0].x), "頂点付近が丸すぎる");
-  // 端部はほぼ垂直: 最後の区間は横より縦の動きが大きい
-  const last = right[right.length - 1], secondLast = right[right.length - 3];
-  assert.ok(Math.abs(last.x - secondLast.x) < Math.abs(last.y - secondLast.y), "端部が垂直に落ちていない");
-  // 半楕円との違い: 半楕円は脇側で急に立ち上がる（中間点でもう頂上近くまで上がる）。
-  // ベル型は中間点ではまだ低く、なだらかに上がる（正規分布の裾〜中腹の形）
-  const quarter = pts[Math.round(topIdx / 2)]; // 左半分の中間点
-  const ellipseYatX = H * (1 - Math.sqrt(Math.max(0, 1 - Math.pow((quarter.x - W / 2) / (W / 2), 2))));
-  assert.ok(quarter.y > ellipseYatX + 0.3, `中間点が半楕円と差がない: ベル型 ${quarter.y} vs 半楕円 ${ellipseYatX}`);
-  // 両端は袖幅いっぱいの位置にある（脇下の角）
-  assert.ok(Math.abs(pts[0].x) < 1e-9 && Math.abs(pts[0].y - H) < 1e-9, "左脇下の角がずれている");
-  assert.ok(Math.abs(pts[pts.length - 1].x - W) < 1e-9 && Math.abs(pts[pts.length - 1].y - H) < 1e-9, "右脇下の角がずれている");
-});
-
-test("袖山の高さ／幅は公開型紙の実例範囲（0.2〜0.4）に入る", () => {
-  const r = computePattern(M);
-  const ratio = r.sleeve.capHeight / r.Ws;
-  assert.ok(ratio >= 0.2 && ratio <= 0.4, `比率 ${ratio} が範囲外（半円は0.5）`);
-});
-
-test("袖ぐりの弧長は深さ（直線距離）より長い（カーブしている）", () => {
-  const r = computePattern(M);
-  assert.ok(r.armhole.lenPerPiece > r.armhole.depth);
-  assert.ok(Math.abs(polyLen(r.armhole.arcPoints) - r.armhole.lenPerPiece) < 1e-9);
 });
 
 // ---- PDFのスケール目安 ----
@@ -162,17 +161,6 @@ test("表紙にも5cmチェックがある", () => {
   assert.ok(/<rect[^>]*width="5" height="1"/.test(svg), "表紙の5cmチェック");
 });
 
-test("袖ぐりはゆるやかなカーブ（くびれ過ぎない）", () => {
-  const r = computePattern(M);
-  // 凹みは腕回り（ゆとり後）の10%程度まで（以前の24%では身頃がくびれて袖が付かない）
-  assert.ok(r.armhole.scoop <= r.Ae * 0.101, `凹み ${r.armhole.scoop} が深すぎる`);
-  // 袖ぐり中央の高さでの身頃幅が、元の幅の85%以上残る
-  assert.ok(r.Wb - 2 * r.armhole.scoop >= r.Wb * 0.85, "身頃がくびれ過ぎている");
-  // それでも袖ぐり1周は袖幅以上あり、袖山と長さが一致する
-  assert.ok(r.armhole.loopLen >= r.Ws, "袖ぐり1周が袖幅未満");
-  assert.ok(r.lengths.capDiff < 0.01, "袖山と袖ぐり1周の長さが合っていない");
-});
-
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {
   const fs = require("fs");
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
@@ -189,6 +177,5 @@ test("基準サイズはユーザーのぬいの実寸（2026-12-08）で、長�
   assert.equal(DEFAULTS.arm, 8);
   assert.equal(DEFAULTS.sleeveLength, 3);
   const r = computePattern({}); // 既定値=基準サイズ
-  assert.ok(r.lengths.capDiff < 0.01, "袖山と袖ぐり1周の長さが合っていない");
-  assert.ok(r.armhole.loopLen >= r.Ws, "袖ぐり1周が袖幅未満（腕が通らない）");
+  assert.ok(r.lengths.raglanDiff < 0.01, "ラグラン線の長さが合っていない");
 });
