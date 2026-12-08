@@ -528,6 +528,12 @@ test("着物: 裾と前あきの縦の縁だけ縫い代を多めにできる（
   assert.ok(Math.abs(Math.min(...fl.cutPts.map((p) => p.x)) - (Math.min(...fl.pts.map((p) => p.x)) - 1.5)) < 1e-9, "左の前あきの縦の縁も1.5cm");
   const html = require("node:fs").readFileSync(__dirname + "/../index.html", "utf8");
   assert.ok(html.includes('id="inKimonoHemAllow"'), "画面に裾・前あきの縫い代の入力がある");
+  // 三つ折り用の縁には二つ折り用（通常の縫い代）の裁ち切り線も併記される
+  assert.equal(back.altLines.length, 1, "後身頃は裾の1辺だけ併記");
+  assert.ok(Math.abs(back.altLines[0].y1 - 10.7) < 1e-9 && Math.abs(back.altLines[0].y2 - 10.7) < 1e-9, "二つ折り用の線は通常の縫い代0.7の位置");
+  assert.equal(fr.altLines.length, 2, "前身頃は前あき縦＋裾の2辺を併記");
+  const plain = computePattern({ garment: "kimono", length: 10 });
+  assert.ok(!plain.pieces.find((p) => p.id === "kback").altLines, "三つ折り用の追加がないときは併記しない");
 });
 
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {

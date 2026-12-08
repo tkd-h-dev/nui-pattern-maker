@@ -696,7 +696,21 @@ function computePattern(input = {}) {
     p.cutPts = sa > 0 ? (p.edgeAllow ? offsetPolygonVar(p.pts, p.edgeAllow) : offsetPolygon(p.pts, sa)) : null;
     // 輪（折り）の辺は縫い代を付けない: 折り線上の裁ち切り点を正しい位置に戻す
     if (p.cutPts && p.foldFix) for (const f of p.foldFix) p.cutPts[f.i] = f.pt;
-    p.bb = bbox(p.cutPts || p.pts);
+    // 縫い代を多めに取った辺には、通常の縫い代（二つ折り用）の裁ち切り線も併記する
+    if (p.cutPts && p.edgeAllow) {
+      const uni = offsetPolygon(p.pts, sa);
+      const alt = [];
+      for (let i = 0; i < p.pts.length; i++) {
+        if (Math.abs(p.edgeAllow[i] - sa) > 1e-9) {
+          const A = uni[i], Bq = uni[(i + 1) % p.pts.length];
+          alt.push({ x1: A.x, y1: A.y, x2: Bq.x, y2: Bq.y });
+        }
+      }
+      if (alt.length) p.altLines = alt;
+    }
+    const bbPts = [...(p.cutPts || p.pts)];
+    if (p.altLines) for (const g of p.altLines) bbPts.push({ x: g.x1, y: g.y1 }, { x: g.x2, y: g.y2 });
+    p.bb = bbox(bbPts);
     p.bbF = bbox(p.pts);
   }
 
