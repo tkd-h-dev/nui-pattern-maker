@@ -331,52 +331,46 @@ test("ギャザースカート: 上辺の長さが（ウエスト＋重なり代
   assert.equal(sk.seams.filter((s) => s.type === "back").length, 2);
 });
 
-test("サーキュラースカート: 前＋後ろ左右の3枚で、内円の弧長の合計がウエスト＋重なり代", () => {
+test("サーキュラースカート: 前後で分けず1枚で、内円の弧長がウエスト＋重なり代", () => {
   const r = computePattern({ garment: "circle" });
   const sks = r.pieces.filter((p) => p.id === "skirt");
-  assert.equal(sks.length, 3, "スカートは前・後（左）・後（右）の3枚");
-  const innerTotal = sks.reduce((sum, p) => sum + polyLen(p.seams.find((s) => s.type === "waist").pts), 0);
-  assert.ok(Math.abs(innerTotal - (r.Be + 1.5)) < 0.1, `内円の弧長の合計 ${innerTotal}`);
+  assert.equal(sks.length, 1, "スカートは1枚");
+  const sk = sks[0];
+  const inner = sk.seams.find((s) => s.type === "waist");
+  assert.ok(Math.abs(polyLen(inner.pts) - (r.Be + 1.5)) < 0.1, `内円の弧長 ${polyLen(inner.pts)}`);
   assert.ok(Math.abs((r.skirt.R - r.skirt.rIn) - r.skirt.len) < 1e-9, "スカート丈ぶんの幅（外径−内径）");
-  // 背中の合わせは後ろ左右に1辺ずつ、脇線は隣同士で色が対応
-  const backs = sks.filter((p) => p.name.includes("後"));
-  for (const b of backs) assert.equal(b.seams.filter((s) => s.type === "back").length, 1, `${b.name} の合わせ`);
-  const frontSkirt = sks.find((p) => p.name.includes("前"));
-  assert.equal(frontSkirt.seams.filter((s) => s.type === "side").length, 2);
-  // どのパーツも輪郭が自己交差しない
+  assert.equal(sk.seams.filter((s) => s.type === "back").length, 2, "背中の開き（スリットの両端）");
+  // 輪郭が自己交差しない（全円のスリットで端点が一致する箇所は除く）
+  const pts = sk.pts;
   const seg = (a, b, c, d) => {
     const cr = (o, p, q) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
     const d1 = cr(c, d, a), d2 = cr(c, d, b), d3 = cr(a, b, c), d4 = cr(a, b, d);
     return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
   };
-  for (const sk of sks) {
-    const pts = sk.pts;
-    let cross = false;
-    for (let i = 0; i < pts.length && !cross; i++) for (let j = i + 2; j < pts.length; j++) {
-      if (i === 0 && j === pts.length - 1) continue;
-      if (seg(pts[i], pts[(i + 1) % pts.length], pts[j], pts[(j + 1) % pts.length])) { cross = true; break; }
-    }
-    assert.ok(!cross, `${sk.name} の輪郭が交差している`);
+  let cross = false;
+  for (let i = 0; i < pts.length && !cross; i++) for (let j = i + 2; j < pts.length; j++) {
+    if (i === 0 && j === pts.length - 1) continue;
+    if (seg(pts[i], pts[(i + 1) % pts.length], pts[j], pts[(j + 1) % pts.length])) { cross = true; break; }
   }
+  assert.ok(!cross, "サーキュラースカートの輪郭が交差している");
 });
 
 test("サーキュラーの広がりを選べる: 角度を狭めると内半径が大きくなり、内円の合計は変わらない", () => {
   const full = computePattern({ garment: "circle", circleAngle: 360 });
   const half = computePattern({ garment: "circle", circleAngle: 180 });
   const quarter = computePattern({ garment: "circle", circleAngle: 90 });
-  assert.ok(Math.abs(full.skirt.rIn - full.Be / (2 * Math.PI)) < 0.01, "全円の内半径");
-  assert.ok(Math.abs(half.skirt.rIn - half.Be / Math.PI) < 0.01, "半円では内半径が約2倍");
-  assert.ok(Math.abs(quarter.skirt.rIn - quarter.Be / (Math.PI / 2)) < 0.01, "1/4円では内半径が約4倍");
+  assert.ok(Math.abs(full.skirt.rIn - (full.Be + 1.5) / (2 * Math.PI)) < 0.01, "全円の内半径");
+  assert.ok(Math.abs(half.skirt.rIn - (half.Be + 1.5) / Math.PI) < 0.01, "半円では内半径が約2倍");
+  assert.ok(Math.abs(quarter.skirt.rIn - (quarter.Be + 1.5) / (Math.PI / 2)) < 0.01, "1/4円では内半径が約4倍");
   for (const r of [full, half, quarter]) {
-    const total = r.pieces.filter((p) => p.id === "skirt")
-      .reduce((sum, p) => sum + polyLen(p.seams.find((s) => s.type === "waist").pts), 0);
-    assert.ok(Math.abs(total - (r.Be + 1.5)) < 0.15, `${r.skirt.angleDeg}°でも内円の合計がウエスト＋重なり代に合う: ${total}`);
-    assert.equal(r.skirt.angleDeg !== undefined, true);
+    const sk = r.pieces.find((p) => p.id === "skirt");
+    const total = polyLen(sk.seams.find((s) => s.type === "waist").pts);
+    assert.ok(Math.abs(total - (r.Be + 1.5)) < 0.15, `${r.skirt.angleDeg}°でも内円がウエスト＋重なり代に合う: ${total}`);
   }
-  // 半円の前スカートは全円より平たくなる（裾の広がりが控えめ）
-  const frontFull = full.pieces.find((p) => p.name.includes("スカート前"));
-  const frontHalf = half.pieces.find((p) => p.name.includes("スカート前"));
-  assert.ok(frontHalf.bbF.w < frontFull.bbF.w + 0.01 || frontHalf.bbF.h < frontFull.bbF.h, "半円は全円より控えめな形");
+  // 半円のスカートは全円より平たくなる（裾の広がりが控えめ）
+  const skFull = full.pieces.find((p) => p.id === "skirt");
+  const skHalf = half.pieces.find((p) => p.id === "skirt");
+  assert.ok(skHalf.bbF.h < skFull.bbF.h, `半円は全円より平たい: ${skHalf.bbF.h} < ${skFull.bbF.h}`);
 });
 
 test("ゆとりは身幅と袖（腕回り）で別々に効く", () => {

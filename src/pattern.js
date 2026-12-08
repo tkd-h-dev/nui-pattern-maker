@@ -393,53 +393,39 @@ function computePattern(input = {}) {
       });
       skirtInfo = { len: skirtLen, ratio, flatWidth: flatW };
     } else {
-      /* サーキュラースカート: ウエスト1周が広がり角度 Φ（全円=360°〜1/4円=90°）
-         の内円弧になる円環を、身頃と同じく 前1枚＋後ろ左右 の3枚に分ける
-         （1枚の円環だと重なり代のぶん輪郭が自分と重なってしまうため）。
-         後ろ右だけ重なり代の角度 ω を余分に取り、背中心で後ろ左に重なる。
-         内半径 r = ウエスト Be / Φ。前中心は φ=π/2（下向き、y は下向き）。 */
+      /* サーキュラースカート: 前後で分けず1枚で取る（扇形＝円環の一部）。
+         内円の弧長がウエスト＋重なり代になるよう内半径 r = (Be＋重なり代)/Φ。
+         背中心に切り込み（スリット）が入り、閉じると両端が重なり代ぶん重なる
+         （身頃のマジックテープの重なりと揃う）。脇・前中心の位置は合印で示す。
+         前中心は φ=π/2（下向き、y は下向き）で、扇の真ん中に置く。 */
       const angleDeg = clamp(o.circleAngle, 45, 360);
       const Phi = (angleDeg * Math.PI) / 180; // 広がり角度（ラジアン）
-      const rIn = Be / Phi;
-      const omega = o.velcroOverlap / rIn; // 重なり代ぶんの角度
+      const rIn = (Be + o.velcroOverlap) / Phi;
       const R = rIn + skirtLen;
       const C = { x: R, y: R };
       const P = (rho, phi) => ({ x: C.x + rho * Math.cos(phi), y: C.y + rho * Math.sin(phi) });
-      const sector = (a0, a1, n) => { // 円環セクターの輪郭（内弧→外弧→閉じる）
-        const inner = [], outer = [];
-        for (let i = 0; i <= n; i++) {
-          const phi = a0 + ((a1 - a0) * i) / n;
-          inner.push(P(rIn, phi)); outer.push(P(R, phi));
-        }
-        return { pts: [...inner, ...[...outer].reverse()], inner, outer };
-      };
-      // edgeA = a0 側の放射辺の種別、edgeB = a1 側の放射辺の種別
-      const mkSkirt = (name, a0, a1, edgeA, edgeB, grain) => {
-        const s = sector(a0, a1, 36);
-        pieces.push({
-          id: "skirt", name, count: "1枚",
-          pts: s.pts, fill: "#ffffff",
-          seams: [
-            seam("waist", s.inner),
-            seam(edgeA, [s.inner[0], s.outer[0]]),
-            seam(edgeB, [s.inner[s.inner.length - 1], s.outer[s.outer.length - 1]]),
-          ],
-          notches: [P(rIn, (a0 + a1) / 2)], // 内弧の中点（向きの目安）
-          ...grain,
-        });
-      };
-      const FC = Math.PI / 2; // 前中心の方向
-      const grainBack = (a0, a1) => { // 後ろパーツの布目・ラベルは扇の中ほどに置く
-        const pm = P((rIn + R) / 2, (a0 + a1) / 2);
-        return { grainX: pm.x, grainY0: pm.y - skirtLen / 3, grainY1: pm.y + skirtLen / 3, labelY: pm.y + 0.7 };
-      };
-      // 前（脇→前中心→脇、広がり Φ/2）: 両端とも脇線
-      mkSkirt("スカート前（サーキュラー）", FC - Phi / 4, FC + Phi / 4, "side", "side",
-        { grainX: C.x, grainY0: C.y + rIn + 0.6, grainY1: C.y + R - 1.6, labelY: C.y + R - 0.9 });
-      // 後ろ左（左脇→背中心、Φ/4）: 背中心側が合わせ
-      mkSkirt("スカート後（左）", FC + Phi / 4, FC + Phi / 2, "side", "back", grainBack(FC + Phi / 4, FC + Phi / 2));
-      // 後ろ右（背中心→右脇、Φ/4＋重なり代）: 重なり代ぶん背中心を越えて始まる。背中心側が合わせ
-      mkSkirt("スカート後（右）", FC - Phi / 2 - omega, FC - Phi / 4, "back", "side", grainBack(FC - Phi / 2 - omega, FC - Phi / 4));
+      const a0 = Math.PI / 2 - Phi / 2, a1 = Math.PI / 2 + Phi / 2; // 両端が背中心（上）で出会う
+      const NS = 72;
+      const inner = [], outer = [];
+      for (let i = 0; i <= NS; i++) {
+        const phi = a0 + ((a1 - a0) * i) / NS;
+        inner.push(P(rIn, phi)); outer.push(P(R, phi));
+      }
+      const omega = o.velcroOverlap / rIn; // 重なり代ぶんの角度（ガイド線の位置）
+      const gA = P(rIn, a0 + omega), gB = P(R, a0 + omega);
+      pieces.push({
+        id: "skirt", name: "スカート（サーキュラー）", count: "1枚",
+        pts: [...inner, ...[...outer].reverse()],
+        fill: "#ffffff",
+        grainX: C.x, grainY0: C.y + rIn + 0.6, grainY1: C.y + R - 1.6, labelY: C.y + R - 0.9,
+        seams: [
+          seam("waist", inner),
+          seam("back", [inner[0], outer[0]]),
+          seam("back", [outer[outer.length - 1], inner[inner.length - 1]]),
+        ],
+        guides: [{ x1: gA.x, y1: gA.y, x2: gB.x, y2: gB.y }], // 閉じたときに反対側の端が届く位置（重なり代の目安）
+        notches: [0.25, 0.5, 0.75].map((fr) => P(rIn, a0 + (Be * fr) / rIn)), // 脇・前中心・脇の目安
+      });
       skirtInfo = { len: skirtLen, rIn, R, angleDeg };
     }
   }
