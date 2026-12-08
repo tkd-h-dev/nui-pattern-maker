@@ -14,7 +14,8 @@
  * - 縫い合わせる辺の長さは必ず一致させる:
  *   身頃のラグラン線と袖のラグラン線は、同じ長さ Lr になるよう
  *   袖側の落ち寸法（drop）を数値計算で決める。
- *   首ぐり弧は、弧長が首回りの半分（身頃1枚分）に一致するよう首幅を解く。
+ *   衿ぐり1周（身頃の首ぐり弧×2＋袖の上辺×2）は首回り（ゆとり後）と
+ *   一致するよう首幅を解く。
  * - 寸法はすべて cm。座標は型紙の左上原点、yは下向き（SVGと同じ）。
  */
 "use strict";
@@ -100,7 +101,7 @@ const DEFAULTS = {
   seamOn: true,
   // 形の調整値。形を変えたいときはまずここを触る
   raglanDepthRatio: 0.45, // 脇の深さ（首元から脇までの縦）= 腕回り(ゆとり後) × この比率
-  neckDepthRatio: 0.25,   // 首ぐり深さ = 首幅 × この比率（前後共通）
+  neckDepthRatio: 0.20,   // 首ぐり深さ = 首幅 × この比率（前後共通。深くすると衿が開きすぎる）
   sleeveTopWidth: 1.0,    // 袖の上辺（首側）の幅 cm。小さいほど首元に集まる
 };
 
@@ -121,15 +122,18 @@ function computePattern(input = {}) {
   const cx = Wb / 2;
   const Ws = Ae;     // 袖幅（付け根＝出来上がり腕回り）
 
-  /* 首ぐり（前後共通）: 半楕円の弧長が Ne/2（首回りの半分＝身頃1枚分）に
-     一致するよう首幅の半分 neckA を解く */
+  /* 首ぐり（前後共通）: 衿ぐり1周は「身頃の首ぐり弧×2（前・後）＋
+     袖の上辺×2」で首回り（ゆとり後 Ne）と一致させる。
+     身頃1枚の弧の目標 = Ne/2 − 袖の上辺の幅。その弧長になるよう
+     首幅の半分 neckA を解く（袖の上辺の分を差し引かないと衿が開きすぎる） */
+  const neckArcTarget = Ne / 2 - o.sleeveTopWidth;
   const neckDepthOf = (a) => a * o.neckDepthRatio * 2; // 深さ = 幅(2a) × 比率
   let neckA = Ne / 4;
   {
     let lo = 0.5, hi = Ne;
     for (let i = 0; i < 60; i++) {
       const mid = (lo + hi) / 2;
-      if (halfEllipseLen(mid, neckDepthOf(mid)) < Ne / 2) lo = mid; else hi = mid;
+      if (halfEllipseLen(mid, neckDepthOf(mid)) < neckArcTarget) lo = mid; else hi = mid;
     }
     neckA = (lo + hi) / 2;
   }
@@ -238,7 +242,8 @@ function computePattern(input = {}) {
       raglanSleeve: raglanSleeveLen,
       raglanDiff: Math.abs(raglanBodyLen - raglanSleeveLen),
       neckArc: neckArcLen,
-      neckDiff: Math.abs(neckArcLen - Ne / 2),
+      neckTotal: neckArcLen * 2 + o.sleeveTopWidth * 2, // 衿ぐり1周 = 身頃弧×2 + 袖の上辺×2
+      neckDiff: Math.abs(neckArcLen * 2 + o.sleeveTopWidth * 2 - Ne),
       side: sideLen,
     },
     pieces, warnings,

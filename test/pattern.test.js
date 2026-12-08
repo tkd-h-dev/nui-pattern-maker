@@ -47,11 +47,18 @@ test("ラグラン線の長さが身頃⇔袖で一致する（縫い合わせ�
   }
 });
 
-test("首ぐり弧の長さが首回りの半分（身頃1枚分）と一致する", () => {
+test("衿ぐり1周（身頃の首ぐり弧×2＋袖の上辺×2）が首回り（ゆとり後）と一致する", () => {
   for (const size of SIZES) {
     const r = computePattern(size);
     assert.ok(r.lengths.neckDiff < 0.05, `差が大きすぎる: ${r.lengths.neckDiff}cm`);
+    assert.ok(Math.abs(r.lengths.neckTotal - r.Ne) < 0.05);
   }
+});
+
+test("首ぐりが開きすぎない（幅・深さの上限）", () => {
+  const r = computePattern({}); // 基準サイズ
+  assert.ok(r.neckW <= r.Wb * 0.56, `首ぐり幅 ${r.neckW} が身頃幅 ${r.Wb} に対して広すぎる`);
+  assert.ok(r.neckD <= r.neckW * 0.21, `首ぐり深さ ${r.neckD} が深すぎる`);
 });
 
 test("袖は左右対称（反転せず同じ向きで2枚使える）", () => {
@@ -95,12 +102,11 @@ test("縫い代ONで裁ち切り線が仕上がり線より外側に広がる / 
 test("身頃の輪郭が自己交差しない（首ぐりの向き含む）", () => {
   const r = computePattern(M);
   const pts = r.pieces.find((p) => p.id === "body").pts;
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const seg = (a, b, c, d) => {
-    const d1 = (d.x - c.x) * (a.y - c.y) - (d.y - c.y) * (a.x - c.x);
-    const d2 = (d.x - c.x) * (b.y - c.y) - (d.y - c.y) * (b.x - c.x);
-    const d3 = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    const d4 = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x);
-    return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+    const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
+    const straddle = (u, v) => (u > 1e-9 && v < -1e-9) || (u < -1e-9 && v > 1e-9);
+    return straddle(d1, d2) && straddle(d3, d4); // 共線（同一直線上の隣接辺）は交差に数えない
   };
   const n = pts.length;
   for (let i = 0; i < n; i++) {
@@ -117,12 +123,11 @@ test("身頃の輪郭が自己交差しない（首ぐりの向き含む）", ()
 test("袖の輪郭が自己交差しない", () => {
   const r = computePattern(M);
   const pts = r.pieces.find((p) => p.id === "sleeve").pts;
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const seg = (a, b, c, d) => {
-    const d1 = (d.x - c.x) * (a.y - c.y) - (d.y - c.y) * (a.x - c.x);
-    const d2 = (d.x - c.x) * (b.y - c.y) - (d.y - c.y) * (b.x - c.x);
-    const d3 = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    const d4 = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x);
-    return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+    const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
+    const straddle = (u, v) => (u > 1e-9 && v < -1e-9) || (u < -1e-9 && v > 1e-9);
+    return straddle(d1, d2) && straddle(d3, d4); // 共線（同一直線上の隣接辺）は交差に数えない
   };
   const n = pts.length;
   for (let i = 0; i < n; i++) {

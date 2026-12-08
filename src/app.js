@@ -74,6 +74,7 @@
     els.specs.innerHTML =
       `<table>
         <tr><th>出来上がり胴回り</th><td>${fmt(r.Be)} cm</td><th>脇の深さ（首元→脇）</th><td>${fmt(r.raglan.depth)} cm</td></tr>
+        <tr><th>首ぐり幅</th><td>${fmt(r.neckW)} cm</td><th>首ぐり深さ</th><td>${fmt(r.neckD)} cm</td></tr>
         <tr><th>袖の付け根幅</th><td>${fmt(r.Ws)} cm</td><th>袖口幅</th><td>${fmt(r.sleeve.cuffWidth)} cm</td></tr>
         <tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
       </table>`;
