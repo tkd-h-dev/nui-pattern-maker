@@ -480,6 +480,9 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   assert.ok(Math.abs(Math.max(...backXs) - Math.min(...backXs) - (r.Wb + 1)) < 1e-9, "後身頃は背中心のつまみ分で幅+1cm");
   assert.equal((back.guides || []).length, 3, "背中心につまみのガイド3本");
   assert.equal((front.guides || []).length, 3, "おくみ線につまみのガイド3本");
+  assert.ok(front.guides.every((g) => Math.abs(g.x1 - g.x2) < 1e-9), "おくみ線は裾に対して垂直（縦の線）");
+  const frontXs = front.pts.map((p) => p.x);
+  assert.ok(Math.abs(Math.max(...frontXs) - Math.min(...frontXs) - (Wf + 1)) < 1e-9, "前身頃はおくみのつまみ分で幅+1cm");
   const sA = polyLen(sleeve.seams.find((s) => s.type === "attach").pts);
   const fA = polyLen(front.seams.find((s) => s.type === "attach").pts);
   const bA = polyLen(back.seams.filter((s) => s.type === "attach")[0].pts);
