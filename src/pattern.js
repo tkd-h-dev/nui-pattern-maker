@@ -105,8 +105,12 @@ const DEFAULTS = {
   // 形の調整値。形を変えたいときはまずここを触る
   raglanDepthRatio: 0.45, // 脇の深さ（首元から脇までの縦）= 腕回り(ゆとり後) × この比率
   neckDepthRatio: 0.20,   // 首ぐり深さ = 首幅 × この比率（前後共通。深くすると衿が開きすぎる）
-  neckDepthAdj: 0,        // 首ぐりの深さの微調整 cm（＋で深く、−で浅く。画面から変更可）
-  neckRoundness: 0.35,    // 衿ぐりの丸み（ベジェ制御点の寄せ具合。大きいほど端がなだらかで丸い。画面から変更可）
+  neckDepthAdj: 0,        // 首ぐりの深さの微調整 cm（前後共通。＋で深く、−で浅く。画面から変更可）
+  neckRoundness: 0.35,    // 衿ぐりの丸み（前後共通。ベジェ制御点の寄せ具合。大きいほど端がなだらかで丸い。画面から変更可）
+  neckDepthAdjF: 0,       // 前だけの深さ調整 cm（共通に上乗せ）
+  neckDepthAdjB: 0,       // 後ろだけの深さ調整 cm（共通に上乗せ）
+  neckRoundnessF: 0,      // 前だけの丸みの上乗せ（−0.3〜+0.3）
+  neckRoundnessB: 0,      // 後ろだけの丸みの上乗せ（−0.3〜+0.3）
   sleeveTopWidth: 1.0,    // 袖の上辺（首側）の幅 cm。小さいほど首元に集まる
   velcroOverlap: 1.5,     // 後身頃の重なり代の幅（左右が重なる帯の幅）cm。マジックテープ用
   garment: "tshirt",      // "tshirt" | "gather"（ワンピース＋ギャザースカート）| "circle"（ワンピース＋サーキュラースカート）
@@ -131,12 +135,18 @@ function computePattern(input = {}) {
   const cx = Wb / 2;
   const Ws = Ae;     // 袖幅（付け根＝出来上がり腕回り）
 
-  /* 首ぐり（前後共通）: 衿ぐり1周は「身頃の首ぐり弧×2（前・後）＋
-     袖の上辺×2」で首回り（ゆとり後 Ne）と一致させる。
-     身頃1枚の弧の目標 = Ne/2 − 袖の上辺の幅。その弧長になるよう
-     首幅の半分 neckA を解く（袖の上辺の分を差し引かないと衿が開きすぎる） */
-  const neckArcTarget = Ne / 2 - o.sleeveTopWidth;
-  const neckDepthOf = (a) => Math.max(0.35, a * o.neckDepthRatio * 2 + clamp(o.neckDepthAdj, -1.5, 1.5)); // 深さ = 幅(2a) × 比率 ＋ 微調整
+  /* 首ぐり: 衿ぐり1周は「前の弧 ＋ 後ろの弧 ＋ 袖の上辺×2」で
+     首回り（ゆとり後 Ne）と一致させる。前と後ろは深さ・丸みを別々に
+     調整できるが、幅（neckA）は前後共通（ラグラン線の始点をそろえ、
+     袖を左右対称のままにするため）。前弧＋後弧の合計が目標になるよう
+     neckA を解く（袖の上辺の分を差し引かないと衿が開きすぎる）。
+     深さ・丸みの効き方: 共通の調整値 ＋ 前だけ／後ろだけの調整値。 */
+  const adjC = clamp(o.neckDepthAdj, -1.5, 1.5);
+  const adjF = clamp(adjC + clamp(o.neckDepthAdjF, -1.5, 1.5), -2, 2); // 前の深さ調整（共通＋前だけ）
+  const adjB = clamp(adjC + clamp(o.neckDepthAdjB, -1.5, 1.5), -2, 2); // 後ろの深さ調整（共通＋後ろだけ）
+  const kF = clamp(o.neckRoundness + clamp(o.neckRoundnessF, -0.3, 0.3), 0.1, 0.7); // 前の丸み
+  const kB = clamp(o.neckRoundness + clamp(o.neckRoundnessB, -0.3, 0.3), 0.1, 0.7); // 後ろの丸み
+  const neckDepthOf = (a, adj) => Math.max(0.35, a * o.neckDepthRatio * 2 + adj); // 深さ = 幅(2a) × 比率 ＋ 調整
   /* 首ぐりの曲線は左右2本の3次ベジェ。
      半楕円だと端の接線が真下を向き、なだらかなラグラン線と鋭角にぶつかって
      衿の両端が尖る（縫い代の裁ち切り線はさらに尖って見える）。
@@ -154,28 +164,33 @@ function computePattern(input = {}) {
     }
     return pts;
   };
-  const neckCurveOf = (a) => {
-    const d = neckDepthOf(a), k = clamp(o.neckRoundness, 0.1, 0.7); // 制御点の内側への寄せ具合（端の接線の角度を決める）
+  const neckCurveOf = (a, adj, k) => {
+    const d = neckDepthOf(a, adj); // k = 制御点の内側への寄せ具合（端の接線の角度を決める）
     const left = cubicBez({ x: cx - a, y: 0 }, { x: cx - a + k * a, y: d * 0.95 }, { x: cx - k * a, y: d }, { x: cx, y: d }, 16);
     const right = cubicBez({ x: cx, y: d }, { x: cx + k * a, y: d }, { x: cx + a - k * a, y: d * 0.95 }, { x: cx + a, y: 0 }, 16);
     return left.concat(right.slice(1));
   };
+  const neckTotalTarget = Ne - 2 * o.sleeveTopWidth; // 前弧＋後弧の目標
   let neckA = Ne / 4;
   {
     let lo = 0.5, hi = Ne;
     for (let i = 0; i < 60; i++) {
       const mid = (lo + hi) / 2;
-      if (polyLen(neckCurveOf(mid)) < neckArcTarget) lo = mid; else hi = mid;
+      const sum = polyLen(neckCurveOf(mid, adjF, kF)) + polyLen(neckCurveOf(mid, adjB, kB));
+      if (sum < neckTotalTarget) lo = mid; else hi = mid;
     }
     neckA = (lo + hi) / 2;
   }
   const maxA = Wb / 2 - 1.2; // ラグラン線の横の余地を最低1.2cm残す範囲
   let neckClamped = false;
   if (neckA > maxA) { neckA = Math.max(maxA, 1.2); neckClamped = true; }
-  const neckW = neckA * 2, neckD = neckDepthOf(neckA);
+  const neckW = neckA * 2;
+  const neckDF = neckDepthOf(neckA, adjF), neckDB = neckDepthOf(neckA, adjB);
+  const neckD = neckDF; // 代表値（前）。後ろは neckDB
   if (neckClamped) warnings.push("首回りが大きいため、ラグラン線の余地を確保できるよう首ぐりを少し狭く調整しました。");
-  const neckArc = neckCurveOf(neckA); // 首ぐり（左→右、下へ膨らんで戻る）
-  const neckArcLen = polyLen(neckArc);
+  const neckArcF = neckCurveOf(neckA, adjF, kF); // 前の首ぐり（左→右）
+  const neckArcB = neckCurveOf(neckA, adjB, kB); // 後ろの首ぐり（左→右）
+  const neckArcLen = (polyLen(neckArcF) + polyLen(neckArcB)) / 2; // 前後の平均（衿ぐり1周の計算用）
 
   /* ラグラン線:
      身頃側は「首ぐりの端 (cx±neckA, 0) → 脇 (Wb, D)」の直線。
@@ -206,7 +221,7 @@ function computePattern(input = {}) {
   bodyPts.push({ x: Wb, y: L });                          // 右脇 → 裾
   bodyPts.push({ x: 0, y: L });                           // 裾
   for (let i = 0; i < ragL.length; i++) bodyPts.push(ragL[i]); // 左脇 (0, D) → 左ラグラン線 → 首ぐり左端
-  for (let i = 1; i < neckArc.length - 1; i++) bodyPts.push(neckArc[i]); // 首ぐり弧（両端は既にある点と重なるので除く）
+  for (let i = 1; i < neckArcF.length - 1; i++) bodyPts.push(neckArcF[i]); // 前の首ぐり弧（両端は既にある点と重なるので除く）
 
   const raglanBodyLen = polyLen(ragR);
 
@@ -216,24 +231,24 @@ function computePattern(input = {}) {
      幅 velcroOverlap の帯で重なる。その帯にマジックテープを付ける。
      右半分は左半分の鏡像なので、型紙としては左右対称。 */
   const ov = Math.min(o.velcroOverlap / 2, neckA - 0.3); // 片側の重なり代
-  const yArcAt = (x) => { // 首ぐり曲線の x における y（サンプル間の線形補間）
-    for (let i = 1; i < neckArc.length; i++) {
-      if (neckArc[i].x >= x) {
-        const p = neckArc[i - 1], q = neckArc[i];
+  const yArcAt = (x) => { // 後ろの首ぐり曲線の x における y（サンプル間の線形補間）
+    for (let i = 1; i < neckArcB.length; i++) {
+      if (neckArcB[i].x >= x) {
+        const p = neckArcB[i - 1], q = neckArcB[i];
         const t = q.x === p.x ? 0 : (x - p.x) / (q.x - p.x);
         return p.y + (q.y - p.y) * t;
       }
     }
-    return neckArc[neckArc.length - 1].y;
+    return neckArcB[neckArcB.length - 1].y;
   };
   const backLeftPts = [];
   backLeftPts.push({ x: cx + ov, y: yArcAt(cx + ov) });        // 中心側の辺の上端（首ぐり弧の上）
   backLeftPts.push({ x: cx + ov, y: L });                       // 中心側の辺 → 裾
   backLeftPts.push({ x: 0, y: L });                             // 裾
   for (let i = 0; i < ragL.length; i++) backLeftPts.push(ragL[i]); // 左脇 (0, D) → 左ラグラン線 → 首ぐり左端
-  for (let i = 1; i < neckArc.length; i++) {                    // 首ぐり弧（左端→中心→重なり代の端の手前まで）
-    if (neckArc[i].x >= cx + ov - 1e-9) break;
-    backLeftPts.push(neckArc[i]);
+  for (let i = 1; i < neckArcB.length; i++) {                    // 後ろの首ぐり弧（左端→中心→重なり代の端の手前まで）
+    if (neckArcB[i].x >= cx + ov - 1e-9) break;
+    backLeftPts.push(neckArcB[i]);
   }
   const backRightPts = backLeftPts.map((p) => ({ x: Wb - p.x, y: p.y })).reverse(); // 鏡像（巻き方向も戻す）
 
@@ -290,7 +305,7 @@ function computePattern(input = {}) {
       seams: [
         seam("raglan", ragR), seam("raglan", ragL),
         seam("side", [{ x: Wb, y: D }, { x: Wb, y: L }]), seam("side", [{ x: 0, y: L }, { x: 0, y: D }]),
-        seam("neck", neckArc),
+        seam("neck", neckArcF),
       ],
       notches: [
         { x: (cx + neckA + Wb) / 2, y: D / 2 },   // 右ラグラン線の中点（合印）
@@ -302,7 +317,7 @@ function computePattern(input = {}) {
       id: "back", name: "後身頃（左）", count: "1枚",
       pts: backLeftPts, fill: "#ffffff",
       grainX: (cx + ov) / 2, ...bodyGrain,
-      guides: [{ x1: cx, y1: neckD, x2: cx, y2: L }], // 本当の中心線（重なり代の目安）
+      guides: [{ x1: cx, y1: neckDB, x2: cx, y2: L }], // 本当の中心線（重なり代の目安）
       seams: backLeftSeams,
       notches: [
         { x: (cx - neckA) / 2, y: D / 2 },        // 左ラグラン線の中点（合印）
@@ -314,7 +329,7 @@ function computePattern(input = {}) {
       id: "back", name: "後身頃（右）", count: "1枚",
       pts: backRightPts, fill: "#ffffff",
       grainX: Wb - (cx + ov) / 2, ...bodyGrain,
-      guides: [{ x1: cx, y1: neckD, x2: cx, y2: L }], // 本当の中心線（重なり代の目安）
+      guides: [{ x1: cx, y1: neckDB, x2: cx, y2: L }], // 本当の中心線（重なり代の目安）
       seams: mirrorSeams(backLeftSeams),
       notches: [
         { x: Wb - (cx - neckA) / 2, y: D / 2 },   // 右ラグラン線の中点（合印）
@@ -430,7 +445,7 @@ function computePattern(input = {}) {
   return {
     inputs: { B, L, N, A, SL, ease, sa },
     Be, Ne, Ae, Wb, Ws,
-    neckW, neckD,
+    neckW, neckD, neckDF, neckDB,
     raglan: { depth: D, len: Lr, bodyLen: raglanBodyLen, sleeveLen: raglanSleeveLen, drop: dropS },
     velcro: { band: ov * 2, each: ov }, // 後身頃の重なり帯の幅と、片側の重なり代
     sleeve: { drop: dropS, topWidth: o.sleeveTopWidth, cuffWidth, totalLen: cuffY },

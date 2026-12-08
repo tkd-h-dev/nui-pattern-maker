@@ -9,6 +9,8 @@
     chest: $("inChest"), length: $("inLength"), neck: $("inNeck"), arm: $("inArm"),
     sleeve: $("inSleeve"), ease: $("inEase"), seam: $("inSeam"),
     neckDepth: $("inNeckDepth"), neckRound: $("inNeckRound"),
+    neckDepthF: $("inNeckDepthF"), neckDepthB: $("inNeckDepthB"),
+    neckRoundF: $("inNeckRoundF"), neckRoundB: $("inNeckRoundB"),
     skirtLen: $("inSkirtLen"), gather: $("inGather"),
     preview: $("preview"), specs: $("specs"), warnings: $("warnings"),
     pdfStatus: $("pdfStatus"), btnSeam: $("btnSeam"),
@@ -29,6 +31,8 @@
       arm: num(els.arm, 8), sleeveLength: num(els.sleeve, 3),
       easePct: num(els.ease, 10), seamAllowance: num(els.seam, 0.7), seamOn,
       neckDepthAdj: num(els.neckDepth, 0), neckRoundness: num(els.neckRound, 0.35),
+      neckDepthAdjF: num(els.neckDepthF, 0), neckDepthAdjB: num(els.neckDepthB, 0),
+      neckRoundnessF: num(els.neckRoundF, 0), neckRoundnessB: num(els.neckRoundB, 0),
       garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 2),
     };
   }
@@ -81,7 +85,7 @@
     els.specs.innerHTML =
       `<table>
         <tr><th>出来上がり胴回り</th><td>${fmt(r.Be)} cm</td><th>脇の深さ（首元→脇）</th><td>${fmt(r.raglan.depth)} cm</td></tr>
-        <tr><th>首ぐり幅</th><td>${fmt(r.neckW)} cm</td><th>首ぐり深さ</th><td>${fmt(r.neckD)} cm</td></tr>
+        <tr><th>首ぐり幅（前後共通）</th><td>${fmt(r.neckW)} cm</td><th>首ぐり深さ</th><td>前 ${fmt(r.neckDF)} cm ／ 後ろ ${fmt(r.neckDB)} cm</td></tr>
         <tr><th>袖の付け根幅</th><td>${fmt(r.Ws)} cm</td><th>袖口幅</th><td>${fmt(r.sleeve.cuffWidth)} cm</td></tr>
         <tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
         <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>
@@ -93,7 +97,7 @@
     return r;
   }
 
-  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.seam, els.neckDepth, els.neckRound, els.skirtLen, els.gather]) {
+  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather]) {
     el.addEventListener("input", render);
   }
   document.querySelectorAll("[data-garment]").forEach((btn) => {
@@ -115,6 +119,7 @@
       els.chest.value = p.chest; els.length.value = p.length; els.neck.value = p.neck;
       els.arm.value = p.arm; els.sleeve.value = p.sleeve;
       els.neckDepth.value = 0; els.neckRound.value = 0.35; // 形の微調整はプリセットで初期値に戻す
+      els.neckDepthF.value = 0; els.neckDepthB.value = 0; els.neckRoundF.value = 0; els.neckRoundB.value = 0;
       document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       render();
     });

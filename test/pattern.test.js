@@ -129,6 +129,24 @@ test("衿ぐりの丸み調整で端の角の柔らかさが変わり、1周の�
   assert.ok(sharp.lengths.neckDiff < 0.05 && round.lengths.neckDiff < 0.05, "丸みを変えても衿ぐり1周は合う");
 });
 
+test("衿ぐりの前・後ろを別々に調整でき、1周の一致とラグラン線は保たれる", () => {
+  const base = computePattern({});
+  assert.ok(Math.abs(base.neckDF - base.neckDB) < 1e-9, "初期状態では前後同じ深さ");
+  const f = computePattern({ neckDepthAdjF: 0.8 }); // 前だけ深く
+  assert.ok(f.neckDF > base.neckDF + 0.4, `前が深くなる: ${base.neckDF} → ${f.neckDF}`);
+  assert.ok(f.neckDB < base.neckDB + 0.05, `後ろは深くならない: ${base.neckDB} → ${f.neckDB}`);
+  assert.ok(f.lengths.neckDiff < 0.05, "衿ぐり1周は首回りに合う");
+  assert.ok(f.lengths.raglanDiff < 0.01, "ラグラン線の一致は変わらない（幅は前後共通）");
+  const b = computePattern({ neckDepthAdjB: -0.6 }); // 後ろだけ浅く
+  assert.ok(b.neckDB < base.neckDB - 0.3, `後ろが浅くなる: ${base.neckDB} → ${b.neckDB}`);
+  assert.ok(b.lengths.neckDiff < 0.05);
+  // 前身頃と後身頃で首ぐり線の最下点が実際に違う
+  const frontNeck = f.pieces.find((p) => p.id === "body").seams.find((s) => s.type === "neck");
+  const backNeck = f.pieces.find((p) => p.id === "back").seams.find((s) => s.type === "neck");
+  assert.ok(Math.abs(Math.max(...frontNeck.pts.map((p) => p.y)) - f.neckDF) < 0.05, "前の首ぐり線の深さ");
+  assert.ok(Math.abs(Math.max(...backNeck.pts.map((p) => p.y)) - f.neckDB) < 0.05, "後ろの首ぐり線の深さ");
+});
+
 test("首ぐりが開きすぎない（幅・深さの上限）", () => {
   const r = computePattern({}); // 基準サイズ
   assert.ok(r.neckW <= r.Wb * 0.58, `首ぐり幅 ${r.neckW} が身頃幅 ${r.Wb} に対して広すぎる`); // ベジェ版は半楕円版より約0.25cm広い
