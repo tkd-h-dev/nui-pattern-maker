@@ -429,10 +429,12 @@ test("serve.js の /api/presets でファイルに保存して読み戻せる", 
   }
 });
 
-test("表紙にも5cmチェックがある", () => {
-  const r = computePattern({ ...M, seamOn: true, seamAllowance: 0.7 });
-  const svg = pdf.coverSvg(r);
-  assert.ok(/<rect[^>]*width="5" height="1"/.test(svg), "表紙の5cmチェック");
+test("表紙ページはなく、型紙ページに5cmチェックがある", () => {
+  assert.equal(pdf.coverSvg, undefined, "表紙（説明ページ）は廃止");
+  const r = computePattern({});
+  const { pages } = pdf.packPieces(r.pieces);
+  const svg = pdf.pageSvg(pages[0], () => "<g/>", "型紙 1ページ目");
+  assert.ok(/<rect[^>]*width="5" height="1"/.test(svg) || svg.includes('width="5"'), "型紙ページのスケール帯に5cmチェック");
 });
 
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {

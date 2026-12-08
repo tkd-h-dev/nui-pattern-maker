@@ -7,9 +7,9 @@
  * 型紙に文字がかぶらないようにする。
  *
  * スケールの目安:
- * - 表紙に 5cm チェック（四角）を入れる
- * - 型紙の全ページ下部にもスケール帯を入れ、5cmチェックと10cm定規で
+ * - 型紙の全ページ下部にスケール帯を入れ、5cmチェックと10cm定規で
  *   そのページ単体でも印刷縮尺を確認できるようにする
+ * （表紙・説明ページは付けない。1ページ目から型紙）
  */
 "use strict";
 (function () {
@@ -83,43 +83,6 @@
     return s;
   }
 
-  function coverSvg(r) {
-    const lines = [
-      `出来上がり胴回り ${fmt(r.Be)}cm ／ 着丈 ${fmt(r.inputs.L)}cm ／ 袖丈 ${fmt(r.inputs.SL)}cm`,
-      `ゆとり ${fmt(r.inputs.ease, 0)}% ／ ${r.inputs.sa > 0 ? `縫い代 ${fmt(r.inputs.sa)}cm付き` : "縫い代なし"}`,
-      "身頃（前）1枚 ・ 後身頃（左・右）各1枚 ・ 袖（ラグラン）2枚" + (r.garment === "gather" ? " ・ スカート（ギャザー）1枚" : r.garment === "circle" ? " ・ スカート（サーキュラー）1枚" : ""),
-      "ラグラン袖です。肩の縫い目はなく、首ぐりの端から脇への斜めの線（ラグラン線）で袖とつながります。",
-      "後身頃は背中の真ん中で重ねてマジックテープで留めます（重なり代あり。破線が本当の中心線です）。",
-      ...(r.garment === "gather" ? ["ワンピース: 着丈の位置がウエストです。スカートの上辺をギャザーで寄せて身頃の裾（ウエスト）に縫い付けます。", "スカートの両端が背中の開きです。破線が重なり代フラップの始まりで、身頃の背中と続けてテープで留めます。"] : []),
-      ...(r.garment === "circle" ? ["ワンピース: 着丈の位置がウエストです。スカートの内円を身頃の裾（ウエスト）に縫い付けます。", "背中の開き（スリット）から着せて、開きの端を身頃の背中と合わせて留めます。"] : []),
-      "",
-      "印刷は「実際のサイズ／100％」で。",
-      "まず下の 5cm チェックを定規で測ってください。",
-      "型紙の各ページ下部にも 5cmチェック（広いページには定規も）が付いています。",
-      "次のページから型紙です。パーツはなるべく少ないページに詰めてあります。",
-      "入りきらない大きいパーツだけ複数ページに分かれます（＋マークとページ番号を合わせて貼ってください）。",
-      "実線＝裁ち切り線、赤い破線＝仕上がり線、●＝合印です。",
-      "縫い合わせる線は色で対応しています。同じ色の線同士を縫ってください（対応は下の凡例）。",
-    ];
-    let t = "";
-    const dy = lines.length > 13 ? 0.85 : 0.95; // ワンピース時は説明が増えるので行間を詰める
-    lines.forEach((ln, i) => { t += `<text x="0.6" y="${(3.6 + i * dy).toFixed(2)}" font-size="0.72" fill="#243129">${esc(ln)}</text>`; });
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="190mm" height="250mm" viewBox="0 0 19 25" font-family="sans-serif">`;
-    s += `<rect x="0" y="0" width="19" height="25" fill="#ffffff"/>`;
-    s += `<text x="0.6" y="1.6" font-size="1.05" font-weight="700" fill="#2b2b2b">ぬいぐるみ用${r.garment === "tshirt" ? "Tシャツ" : "ワンピース"} 型紙（実寸・A4）</text>`;
-    s += `<text x="0.6" y="2.55" font-size="0.72" fill="#5b6c61">1ページ目：説明と縮尺チェック</text>` + t;
-    s += `<rect x="0.6" y="16.1" width="5" height="1" fill="none" stroke="#2b2b2b" stroke-width="0.06"/>`;
-    s += `<text x="6" y="16.75" font-size="0.68" fill="#2b2b2b">← この四角の横幅が 5cm なら正しい縮尺です</text>`;
-    // 縫い合わせの色対応（凡例）
-    s += `<text x="0.6" y="18.6" font-size="0.72" font-weight="700" fill="#2b2b2b">縫い合わせの色対応</text>`;
-    Object.values(r.seamTypes || {}).forEach((t, i) => {
-      const y = 19.5 + i * 0.85;
-      s += `<line x1="0.6" y1="${(y - 0.18).toFixed(2)}" x2="2.3" y2="${(y - 0.18).toFixed(2)}" stroke="${t.color}" stroke-width="0.14"/>`;
-      s += `<text x="2.6" y="${y.toFixed(2)}" font-size="0.66" fill="#243129">${esc(t.label)}</text>`;
-    });
-    return s + "</svg>";
-  }
-
   function tileSvg(p, pieceGroup, vx, vy, vw, vh, label) {
     const th = vh + HEADER_CM + SCALE_STRIP_CM; // 見出し帯＋型紙＋スケール帯
     const top = vy - HEADER_CM; // 見出し帯はタイル領域の外（上）に取る
@@ -155,16 +118,20 @@
     const margin = 10, printW = PAGE_W_CM * 10, printH = PAGE_H_CM * 10, overlap = 10;
     const headerMm = HEADER_CM * 10, stripMm = SCALE_STRIP_CM * 10;
     const areaH = AREA_H_CM * 10; // 型紙エリアの高さ（見出し帯とスケール帯を除く）
-    doc.addImage(await svgToPng(coverSvg(r), 190, 250), "PNG", margin, margin, 190, 250);
-    // 収まるパーツはページに詰める。入りきらないパーツだけタイル分割する
+    // 表紙は付けず、1ページ目から型紙。収まるパーツはページに詰め、
+    // 入りきらないパーツだけタイル分割する
+    let firstPage = true;
+    const putPage = (png, w, h) => {
+      if (!firstPage) doc.addPage();
+      firstPage = false;
+      doc.addImage(png, "PNG", margin, margin, w, h);
+    };
     const { pages, big } = packPieces(r.pieces);
-    const totalPages = pages.length + big.length; // タイル分割のパーツは最低1ページとして概算表示
     for (let i = 0; i < pages.length; i++) {
       const names = pages[i].map((pl) => `${pl.p.name}（${pl.p.count}）`).join(" ・ ");
       const label = `型紙 ${i + 1}ページ目： ${names}`;
       const png = await svgToPng(pageSvg(pages[i], pieceGroup, label), printW, printH);
-      doc.addPage();
-      doc.addImage(png, "PNG", margin, margin, printW, printH);
+      putPage(png, printW, printH);
     }
     for (const p of big) {
       const wMm = p.bb.w * 10, hMm = p.bb.h * 10;
@@ -177,13 +144,12 @@
         if (tileW <= 0 || tileH <= 0) continue;
         const label = `${p.name}（${p.count}） ― ${ry + 1}行目・${cx + 1}列目 / 全${cols * rows}枚`;
         const png = await svgToPng(tileSvg(p, pieceGroup, p.bb.x0 + offX / 10, p.bb.y0 + offY / 10, tileW / 10, tileH / 10, label), tileW, tileH + headerMm + stripMm);
-        doc.addPage();
-        doc.addImage(png, "PNG", margin, margin, tileW, tileH + headerMm + stripMm);
+        putPage(png, tileW, tileH + headerMm + stripMm);
       }
     }
     doc.save("nuigurumi-tshirt-pattern.pdf");
   }
 
-  if (typeof window !== "undefined") window.NuiPdf = { downloadPdf, tileSvg, coverSvg, pageSvg, packPieces, SCALE_STRIP_CM, HEADER_CM, AREA_H_CM, PAGE_W_CM, PAGE_H_CM };
-  if (typeof module !== "undefined" && module.exports) module.exports = { downloadPdf, tileSvg, coverSvg, pageSvg, packPieces, scaleStripSvg, SCALE_STRIP_CM, HEADER_CM, AREA_H_CM, PAGE_W_CM, PAGE_H_CM };
+  if (typeof window !== "undefined") window.NuiPdf = { downloadPdf, tileSvg, pageSvg, packPieces, SCALE_STRIP_CM, HEADER_CM, AREA_H_CM, PAGE_W_CM, PAGE_H_CM };
+  if (typeof module !== "undefined" && module.exports) module.exports = { downloadPdf, tileSvg, pageSvg, packPieces, scaleStripSvg, SCALE_STRIP_CM, HEADER_CM, AREA_H_CM, PAGE_W_CM, PAGE_H_CM };
 })();
