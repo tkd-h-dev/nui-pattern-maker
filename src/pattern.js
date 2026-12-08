@@ -256,12 +256,36 @@ function computePattern(input = {}) {
 
   const raglanSleeveLen = polyLen(sRagR);
 
+  /* 縫い合わせの対応を色で示すための縫い目種別。
+     パーツ自体は白地にし、縫い合わせる線同士を同じ色で描く（2026-12-08 追加）。 */
+  const SEAM_TYPES = {
+    raglan: { label: "ラグラン線（身頃 ⇔ 袖）", color: "#2563eb" },
+    side: { label: "脇線（前身頃 ⇔ 後身頃）", color: "#16a34a" },
+    under: { label: "袖下線（袖どうし）", color: "#ea580c" },
+    neck: { label: "首ぐり（前・後・袖がつながる）", color: "#9333ea" },
+    back: { label: "背中の合わせ（マジックテープ）", color: "#db2777" },
+  };
+  const seam = (type, pts) => ({ type, color: SEAM_TYPES[type].color, pts });
+  const backLeftNeck = backLeftPts.slice(3 + ragL.length).concat([backLeftPts[0]]); // 後身頃（左）の首ぐり部分
+  const backLeftSeams = [
+    seam("raglan", ragL),
+    seam("side", [{ x: 0, y: D }, { x: 0, y: L }]),
+    seam("neck", backLeftNeck),
+    seam("back", [backLeftPts[0], backLeftPts[1]]), // 中心側の辺（テープで合わせる）
+  ];
+  const mirrorSeams = (seams) => seams.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: Wb - p.x, y: p.y })) }));
+
   const bodyGrain = { grainY0: D + 0.5, grainY1: Math.min(Math.max(D + 0.9, L - 2.0), L - 1.15), labelY: L - 0.8 };
   const pieces = [
     {
       id: "body", name: "身頃（前）", count: "1枚",
-      pts: bodyPts, fill: "#fbe7df",
+      pts: bodyPts, fill: "#ffffff",
       grainX: cx, ...bodyGrain,
+      seams: [
+        seam("raglan", ragR), seam("raglan", ragL),
+        seam("side", [{ x: Wb, y: D }, { x: Wb, y: L }]), seam("side", [{ x: 0, y: L }, { x: 0, y: D }]),
+        seam("neck", neckArc),
+      ],
       notches: [
         { x: (cx + neckA + Wb) / 2, y: D / 2 },   // 右ラグラン線の中点（合印）
         { x: (cx - neckA) / 2, y: D / 2 },        // 左ラグラン線の中点（合印）
@@ -270,9 +294,10 @@ function computePattern(input = {}) {
     },
     {
       id: "back", name: "後身頃（左）", count: "1枚",
-      pts: backLeftPts, fill: "#fbe7df",
+      pts: backLeftPts, fill: "#ffffff",
       grainX: (cx + ov) / 2, ...bodyGrain,
       guides: [{ x1: cx, y1: neckD, x2: cx, y2: L }], // 本当の中心線（重なり代の目安）
+      seams: backLeftSeams,
       notches: [
         { x: (cx - neckA) / 2, y: D / 2 },        // 左ラグラン線の中点（合印）
         { x: 0, y: D },                           // 脇の点
@@ -281,9 +306,10 @@ function computePattern(input = {}) {
     },
     {
       id: "back", name: "後身頃（右）", count: "1枚",
-      pts: backRightPts, fill: "#fbe7df",
+      pts: backRightPts, fill: "#ffffff",
       grainX: Wb - (cx + ov) / 2, ...bodyGrain,
       guides: [{ x1: cx, y1: neckD, x2: cx, y2: L }], // 本当の中心線（重なり代の目安）
+      seams: mirrorSeams(backLeftSeams),
       notches: [
         { x: Wb - (cx - neckA) / 2, y: D / 2 },   // 右ラグラン線の中点（合印）
         { x: Wb, y: D },                          // 脇の点
@@ -292,8 +318,14 @@ function computePattern(input = {}) {
     },
     {
       id: "sleeve", name: "袖（ラグラン）", count: "2枚（同じ向きで2枚）",
-      pts: sleevePts, fill: "#fdf0d3",
+      pts: sleevePts, fill: "#ffffff",
       grainX: Ws / 2, grainY0: dropS + 0.6, grainY1: cuffY - 1.5, labelY: cuffY - 0.7,
+      seams: [
+        seam("raglan", sRagR), seam("raglan", sRagL),
+        seam("under", [{ x: Ws, y: dropS }, { x: Ws - taperX, y: cuffY }]),
+        seam("under", [{ x: taperX, y: cuffY }, { x: 0, y: dropS }]),
+        seam("neck", [T1, T2]),
+      ],
       notches: [
         { x: Ws / 2, y: 0 },                       // 上辺の中心（首元側の合印）
         { x: (T2.x + Ws) / 2, y: dropS / 2 },      // 右ラグラン線の中点（合印）
@@ -325,6 +357,7 @@ function computePattern(input = {}) {
       side: sideLen,
     },
     pieces, warnings,
+    seamTypes: SEAM_TYPES, // 凡例用（種別 → ラベルと色）
   };
 }
 

@@ -190,10 +190,12 @@ const pdf = require("../src/pdf.js");
 const stubPiece = { name: "身頃", count: "×2枚" };
 
 test("型紙ページ（タイル）には5cmチェックと10cm定規が入り、寸法が実寸どおり", () => {
-  const svg = pdf.tileSvg(stubPiece, () => "<g/>", 0, 0, 19, 26.1, "身頃（×2枚）");
-  // SVGの物理サイズ: 幅190mm、高さは型紙261mm＋スケール帯16mm＝277mm
+  const svg = pdf.tileSvg(stubPiece, () => "<g/>", 0, 0, 19, 24.9, "身頃（×2枚）");
+  // SVGの物理サイズ: 幅190mm、高さは見出し帯12mm＋型紙249mm＋スケール帯16mm＝277mm
   assert.ok(svg.includes('width="190.0mm"'), "幅190mm");
   assert.ok(svg.includes('height="277.0mm"'), "高さ277mm（A4印刷範囲に収まる）");
+  // 見出しは型紙エリアの外（上部の帯）にある: ラベルの y がタイル上端 (vy=0) より上
+  assert.ok(svg.includes('y="-0.38"'), "見出しがヘッダー帯（型紙の外）にある");
   // 5cmチェック四角（width=5cm）
   assert.ok(/<rect[^>]*width="5" height="0\.85"/.test(svg), "5cmチェック四角がある");
   // 10cm定規: 長さ10の線と11本の目盛り
@@ -204,7 +206,59 @@ test("狭いページでは定規は省略されるが5cmチェックは残る",
   const svg = pdf.tileSvg(stubPiece, () => "<g/>", 0, 0, 12.5, 12, "袖（×2枚）");
   assert.ok(/<rect[^>]*width="5" height="0\.85"/.test(svg), "5cmチェックはある");
   assert.ok(!svg.includes(">10cm</text>"), "定規は省略");
-  assert.ok(svg.includes('height="136.0mm"'), "高さ=型紙120mm＋帯16mm");
+  assert.ok(svg.includes('height="148.0mm"'), "高さ=見出し帯12mm＋型紙120mm＋スケール帯16mm");
+});
+
+test("基準サイズではパーツが2ページに詰まる（パーツごとに1ページにしない）", () => {
+  const r = computePattern({}); // 基準サイズ
+  const { pages, big } = pdf.packPieces(r.pieces);
+  assert.equal(big.length, 0, "タイル分割行きのパーツがない");
+  assert.equal(pages.length, 2, `型紙は2ページに収まる（実際: ${pages.length}）`);
+  const placed = pages.flat();
+  assert.equal(placed.length, r.pieces.length, "全パーツが配置される");
+  for (const page of pages) {
+    for (const a of page) {
+      assert.ok(a.x + a.p.bb.w <= pdf.PAGE_W_CM + 1e-9 && a.y + a.p.bb.h <= pdf.AREA_H_CM + 1e-9, "ページ内に収まる");
+      for (const b of page) {
+        if (a === b) continue;
+        const overlap = a.x < b.x + b.p.bb.w && b.x < a.x + a.p.bb.w && a.y < b.y + b.p.bb.h && b.y < a.y + a.p.bb.h;
+        assert.ok(!overlap, `${a.p.name} と ${b.p.name} が重なっている`);
+      }
+    }
+  }
+  const svg = pdf.pageSvg(pages[0], () => "<g/>", "型紙 1ページ目");
+  assert.ok(svg.includes('height="277.0mm"'), "詰めたページもA4印刷範囲いっぱい");
+  assert.ok(/<rect[^>]*width="5" height="0\.85"/.test(svg), "詰めたページにも5cmチェック");
+});
+
+test("大きすぎるパーツは詰め込みから外れてタイル分割行きになる", () => {
+  const r = computePattern({ chest: 120, length: 40, neck: 60, arm: 30, sleeveLength: 20, easePct: 10 });
+  const { big } = pdf.packPieces(r.pieces);
+  assert.ok(big.length >= 1, "大きいパーツが big に分けられる");
+});
+
+test("パーツは白地で、縫い合わせる線同士が同じ色で示される", () => {
+  const r = computePattern(M);
+  for (const p of r.pieces) assert.equal(p.fill, "#ffffff", `${p.name} が白地`);
+  const colorsOf = (piece, type) => piece.seams.filter((s) => s.type === type).map((s) => s.color);
+  const front = r.pieces.find((p) => p.id === "body");
+  const backs = r.pieces.filter((p) => p.id === "back");
+  const sleeve = r.pieces.find((p) => p.id === "sleeve");
+  // ラグラン線: 身頃（前・後）と袖で同じ色
+  assert.ok(colorsOf(front, "raglan").length >= 2 && colorsOf(sleeve, "raglan").length >= 2);
+  assert.equal(colorsOf(front, "raglan")[0], colorsOf(sleeve, "raglan")[0]);
+  assert.equal(colorsOf(backs[0], "raglan")[0], colorsOf(sleeve, "raglan")[0]);
+  // 脇線: 前と後で同じ色
+  assert.equal(colorsOf(front, "side")[0], colorsOf(backs[0], "side")[0]);
+  // 袖下線は袖に2本（袖どうしを縫う）
+  assert.equal(colorsOf(sleeve, "under").length, 2);
+  assert.equal(colorsOf(sleeve, "under")[0], colorsOf(sleeve, "under")[1]);
+  // 背中の合わせ: 左右で同じ色
+  assert.equal(colorsOf(backs[0], "back")[0], colorsOf(backs[1], "back")[0]);
+  // 色つき線はすべて輪郭の点の上にある（浮いた線がない）
+  for (const p of r.pieces) for (const s of p.seams) for (const pt of s.pts) {
+    assert.ok(p.pts.some((q) => Math.abs(q.x - pt.x) < 1e-9 && Math.abs(q.y - pt.y) < 1e-9), `${p.name} の ${s.type} 線が輪郭から浮いている`);
+  }
 });
 
 test("表紙にも5cmチェックがある", () => {
