@@ -462,6 +462,34 @@ test("衿オプション: 丸衿とレギュラーカラー（付け線が衿ぐ
   assert.ok(html.includes('data-collar="round"') && html.includes('data-collar="regular"') && html.includes('id="inCollarW"'), "画面に衿ボタンと衿幅入力がある");
 });
 
+test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () => {
+  const r = computePattern({ garment: "kimono", length: 10 });
+  assert.equal(r.pieces.length, 5, "後身頃・前身頃×2・袖・衿（袖は1型紙で2枚）");
+  const front = r.pieces.find((p) => p.name.includes("前身頃（右"));
+  const back = r.pieces.find((p) => p.id === "kback");
+  const sleeve = r.pieces.find((p) => p.id === "ksleeve");
+  const kc = r.pieces.find((p) => p.id === "kcollar");
+  const diag = polyLen(front.seams.find((s) => s.type === "neck").pts);
+  const backArc = polyLen(back.seams.find((s) => s.type === "neck").pts);
+  const colEdge = polyLen(kc.seams.find((s) => s.type === "neck").pts);
+  assert.ok(Math.abs(colEdge - (2 * diag + backArc)) < 0.05, `衿の長さ ${colEdge} = 斜め×2＋後ろ弧 ${2 * diag + backArc}`);
+  const sA = polyLen(sleeve.seams.find((s) => s.type === "attach").pts);
+  const fA = polyLen(front.seams.find((s) => s.type === "attach").pts);
+  const bA = polyLen(back.seams.filter((s) => s.type === "attach")[0].pts);
+  assert.ok(Math.abs(sA - (fA + bA)) < 0.05, `袖付け: 袖側 ${sA} = 前 ${fA} ＋後ろ ${bA}`);
+  const fSide = polyLen(front.seams.find((s) => s.type === "side").pts);
+  const bSide = polyLen(back.seams.filter((s) => s.type === "side")[0].pts);
+  assert.ok(Math.abs(fSide - bSide) < 1e-9, "脇線が前後で一致");
+  const fSh = polyLen(front.seams.find((s) => s.type === "shoulder").pts);
+  const bSh = polyLen(back.seams.filter((s) => s.type === "shoulder")[0].pts);
+  assert.ok(Math.abs(fSh - bSh) < 1e-9, "肩線が前後で一致");
+  assert.ok(sleeve.fold, "袖に輪（折り）がある");
+  assert.ok(r.pieces.every((p) => !p.seams.some((s) => s.type === "raglan")), "ラグラン線はない");
+  const fs = require("fs");
+  const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  assert.ok(html.includes('data-garment="kimono"') && html.includes('id="inYuki"') && html.includes('id="inSleeveDrop"'), "画面に着物ボタンと着物用寸法がある");
+});
+
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {
   const fs = require("fs");
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
