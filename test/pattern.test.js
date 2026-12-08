@@ -475,7 +475,7 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   const Wf = r.Wb * 0.72, neckX = r.Wb / 2 - r.neckW / 2;
   const finDiag = Math.hypot(Wf - neckX, 10 * 0.55);
   const colEdge = polyLen(kc.seams.find((s) => s.type === "neck").pts);
-  assert.ok(Math.abs(colEdge - (2 * finDiag + base.lengths.neckArc)) < 0.1, `衿の長さ ${colEdge} = つまんだ後の斜め×2＋後ろ弧 ${2 * finDiag + base.lengths.neckArc}`);
+  assert.ok(Math.abs(colEdge - (2 * finDiag + base.lengths.neckArc + 2)) < 0.1, `衿の長さ ${colEdge} = つまんだ後の斜め×2＋後ろ弧＋端の余裕2cm ${2 * finDiag + base.lengths.neckArc + 2}`);
   const backXs = back.pts.map((p) => p.x);
   assert.ok(Math.abs(Math.max(...backXs) - Math.min(...backXs) - (r.Wb + 1)) < 1e-9, "後身頃は背中心のつまみ分で幅+1cm");
   assert.equal((back.guides || []).length, 3, "背中心につまみのガイド3本");

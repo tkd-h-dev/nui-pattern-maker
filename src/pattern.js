@@ -476,10 +476,12 @@ function computePattern(input = {}) {
       notches: [{ x: 0, y: sd }, { x: sw, y: sd }],
     });
     // 衿: 斜めの付け線×2＋後ろの首ぐり弧の長さの帯。真ん中が輪（折り）。
-    // 長さは「つまんだ後」の寸法（元の DP と元の首ぐり弧）で作る。
+    // 長さは「つまんだ後」の寸法（元の DP と元の首ぐり弧）で作り、
+    // 端を折り返して入れ込むため、両端に1cmずつ余裕を足す。
+    const collarEndExtra = 1.0; // 衿の端の余裕（片側）
     const diagLen = Math.hypot(DP.x - NP.x, DP.y - NP.y);
     const backArcLen = polyLen(neckArcB);
-    const Lc = 2 * diagLen + backArcLen;
+    const Lc = 2 * diagLen + backArcLen + 2 * collarEndExtra;
     const cwK = clamp(o.collarWidth, 1.2, 3.5); // 衿の仕上がり幅
     pieces.push({
       id: "kcollar", name: "衿（着物）", count: "1枚",
@@ -491,9 +493,9 @@ function computePattern(input = {}) {
         seam("neck", [{ x: Lc, y: 2 * cwK }, { x: 0, y: 2 * cwK }]),
       ],
       guides: [{ x1: 0, y1: cwK, x2: Lc, y2: cwK }], // 折り線
-      notches: [{ x: diagLen + backArcLen / 2, y: 0 }], // 後ろ中心の目安
+      notches: [{ x: collarEndExtra + diagLen + backArcLen / 2, y: 0 }], // 後ろ中心の目安
     });
-    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AH, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW };
+    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AH, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra };
   }
 
   /* --- ワンピース（スカートを付ける場合） ---
