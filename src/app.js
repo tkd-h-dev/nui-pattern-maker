@@ -7,7 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const els = {
     chest: $("inChest"), length: $("inLength"), neck: $("inNeck"), arm: $("inArm"),
-    sleeve: $("inSleeve"), ease: $("inEase"), seam: $("inSeam"),
+    sleeve: $("inSleeve"), ease: $("inEase"), easeArm: $("inEaseArm"), seam: $("inSeam"),
     neckDepth: $("inNeckDepth"), neckRound: $("inNeckRound"),
     neckDepthF: $("inNeckDepthF"), neckDepthB: $("inNeckDepthB"),
     neckRoundF: $("inNeckRoundF"), neckRoundB: $("inNeckRoundB"),
@@ -30,7 +30,7 @@
     return {
       chest: num(els.chest, 28.5), length: num(els.length, 6), neck: num(els.neck, 20),
       arm: num(els.arm, 8), sleeveLength: num(els.sleeve, 3),
-      easePct: num(els.ease, 10), seamAllowance: num(els.seam, 0.7), seamOn,
+      easePct: num(els.ease, 10), armEasePct: num(els.easeArm, 10), seamAllowance: num(els.seam, 0.7), seamOn,
       neckDepthAdj: num(els.neckDepth, 0), neckRoundness: num(els.neckRound, 0.35),
       neckDepthAdjF: num(els.neckDepthF, 0), neckDepthAdjB: num(els.neckDepthB, 0),
       neckRoundnessF: num(els.neckRoundF, 0), neckRoundnessB: num(els.neckRoundB, 0),
@@ -98,7 +98,7 @@
     return r;
   }
 
-  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather]) {
+  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.easeArm, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather]) {
     el.addEventListener("input", render);
   }
   document.querySelectorAll("[data-garment]").forEach((btn) => {
@@ -139,7 +139,7 @@
   function collectSettings() {
     return {
       chest: els.chest.value, length: els.length.value, neck: els.neck.value, arm: els.arm.value,
-      sleeve: els.sleeve.value, ease: els.ease.value, seam: els.seam.value,
+      sleeve: els.sleeve.value, ease: els.ease.value, easeArm: els.easeArm.value, seam: els.seam.value,
       neckDepth: els.neckDepth.value, neckRound: els.neckRound.value,
       neckDepthF: els.neckDepthF.value, neckDepthB: els.neckDepthB.value,
       neckRoundF: els.neckRoundF.value, neckRoundB: els.neckRoundB.value,
@@ -151,7 +151,7 @@
     if (!s) return;
     const set = (el, v) => { if (v !== undefined && v !== null && v !== "") el.value = v; };
     set(els.chest, s.chest); set(els.length, s.length); set(els.neck, s.neck); set(els.arm, s.arm);
-    set(els.sleeve, s.sleeve); set(els.ease, s.ease); set(els.seam, s.seam);
+    set(els.sleeve, s.sleeve); set(els.ease, s.ease); set(els.easeArm, s.easeArm); set(els.seam, s.seam);
     set(els.neckDepth, s.neckDepth); set(els.neckRound, s.neckRound);
     set(els.neckDepthF, s.neckDepthF); set(els.neckDepthB, s.neckDepthB);
     set(els.neckRoundF, s.neckRoundF); set(els.neckRoundB, s.neckRoundB);

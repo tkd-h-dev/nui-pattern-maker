@@ -379,6 +379,19 @@ test("サーキュラーの広がりを選べる: 角度を狭めると内半径
   assert.ok(frontHalf.bbF.w < frontFull.bbF.w + 0.01 || frontHalf.bbF.h < frontFull.bbF.h, "半円は全円より控えめな形");
 });
 
+test("ゆとりは身幅と袖（腕回り）で別々に効く", () => {
+  const base = computePattern({});
+  const armOnly = computePattern({ armEasePct: 30 }); // 袖だけゆとりを増やす
+  assert.ok(Math.abs(armOnly.Ae - 8 * 1.3) < 1e-9, `出来上がり腕回り: ${armOnly.Ae}`);
+  assert.ok(Math.abs(armOnly.Ws - armOnly.Ae) < 1e-9, "袖の付け根幅は出来上がり腕回り");
+  assert.ok(Math.abs(armOnly.Be - base.Be) < 1e-9, "胴回りは変わらない");
+  assert.ok(Math.abs(armOnly.Ne - base.Ne) < 1e-9, "首回りは変わらない");
+  assert.ok(Math.abs(armOnly.neckW - base.neckW) < 1e-9, "首ぐり幅も変わらない");
+  const bodyOnly = computePattern({ easePct: 3 }); // 身幅だけ変える
+  assert.ok(Math.abs(bodyOnly.Be - 28.5 * 1.03) < 1e-9, "胴回りは3%で効く");
+  assert.ok(Math.abs(bodyOnly.Ae - base.Ae) < 1e-9, "腕回りは変わらない");
+});
+
 test("画面の保存機能と広がり選択の配線がある", () => {
   const fs = require("node:fs"), path = require("node:path");
   const app = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");

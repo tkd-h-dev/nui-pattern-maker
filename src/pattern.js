@@ -99,7 +99,8 @@ const DEFAULTS = {
   neck: 20,         // 首回り
   arm: 8,           // 腕回り
   sleeveLength: 3,  // 袖丈（脇の下から袖口まで）
-  easePct: 10,      // ゆとり %
+  easePct: 10,      // ゆとり %（身幅側: 胴回り・首回りに効く）
+  armEasePct: 10,   // 袖のゆとり %（腕回りだけに効く。腕を動かしやすくしたいとき身幅より大きくする）
   seamAllowance: 0.7,
   seamOn: true,
   // 形の調整値。形を変えたいときはまずここを触る
@@ -127,9 +128,10 @@ function computePattern(input = {}) {
   const A = clamp(o.arm, 4, 50);
   const SL = clamp(o.sleeveLength, 1, 40);
   const ease = clamp(o.easePct, 0, 30);
+  const armEase = clamp(o.armEasePct, 0, 40);
   const sa = o.seamOn ? clamp(o.seamAllowance, 0.3, 2) : 0;
   const f = 1 + ease / 100;
-  const Be = B * f, Ne = N * f, Ae = A * f;
+  const Be = B * f, Ne = N * f, Ae = A * (1 + armEase / 100); // 腕回りだけ別のゆとり
   const warnings = [];
 
   const Wb = Be / 2; // 身頃幅（前・後とも同じ）
