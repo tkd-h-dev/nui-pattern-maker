@@ -9,12 +9,32 @@ const SIZES = [M,
   { chest: 44, length: 15, neck: 26, arm: 14, sleeveLength: 8.5, easePct: 5 },
   { chest: 28.5, length: 6, neck: 20, arm: 8, sleeveLength: 3, easePct: 10 }]; // 基準（ぬい実寸）
 
-test("身頃は前後同形の1パーツだけ（前身頃／後身頃に分かれない）", () => {
+test("パーツ構成: 前身頃1枚＋後身頃（左右）＋袖", () => {
   const r = computePattern(M);
-  const bodies = r.pieces.filter((p) => p.id === "body");
-  assert.equal(bodies.length, 1);
-  assert.match(bodies[0].count, /2枚/);
-  assert.equal(r.pieces.length, 2); // 身頃 + 袖
+  assert.equal(r.pieces.filter((p) => p.id === "body").length, 1); // 前身頃
+  assert.equal(r.pieces.filter((p) => p.id === "back").length, 2); // 後身頃 左右
+  assert.equal(r.pieces.filter((p) => p.id === "sleeve").length, 1);
+  assert.equal(r.pieces.length, 4);
+});
+
+test("後身頃は背中の真ん中で分かれ、マジックテープ用の重なり代がある", () => {
+  const r = computePattern(M);
+  const [bl, br] = r.pieces.filter((p) => p.id === "back");
+  const cx = r.Wb / 2;
+  const leftMaxX = Math.max(...bl.pts.map((p) => p.x));
+  const rightMinX = Math.min(...br.pts.map((p) => p.x));
+  // 各半分が中心を越えて伸び、重なる帯の幅 = velcroOverlap
+  assert.ok(Math.abs(leftMaxX - (cx + r.velcro.each)) < 1e-9, `左の重なり代: ${leftMaxX}`);
+  assert.ok(Math.abs(rightMinX - (cx - r.velcro.each)) < 1e-9, `右の重なり代: ${rightMinX}`);
+  assert.ok(Math.abs((leftMaxX - rightMinX) - r.velcro.band) < 1e-9, "重なる帯の幅が合わない");
+  assert.ok(r.velcro.band >= 1.2 && r.velcro.band <= 2.0, `帯の幅 ${r.velcro.band} がテープ用に不適`);
+  // 左右は鏡像
+  for (const p of bl.pts) {
+    assert.ok(br.pts.some((q) => Math.abs(q.x - (r.Wb - p.x)) < 1e-9 && Math.abs(q.y - p.y) < 1e-9), `鏡像点がない: (${p.x}, ${p.y})`);
+  }
+  // 前身頃は分割されず幅いっぱい
+  const front = r.pieces.find((p) => p.id === "body");
+  assert.ok(Math.abs(Math.max(...front.pts.map((p) => p.x)) - r.Wb) < 1e-9);
 });
 
 test("袖はラグランの別パーツで出る", () => {

@@ -39,6 +39,7 @@
     s += `<path d="${ptsToPath(outer, true)}" fill="${p.fill}" stroke="${INK}" stroke-width="0.07" stroke-linejoin="round"/>`;
     if (p.cutPts) s += `<path d="${ptsToPath(p.pts, true)}" fill="none" stroke="${SEW}" stroke-width="0.055" stroke-dasharray="0.42,0.26" stroke-linejoin="round"/>`;
     s += `<line x1="${p.grainX}" y1="${p.grainY0}" x2="${p.grainX}" y2="${p.grainY1}" stroke="${INK}" stroke-width="0.045" opacity="0.55"/>`;
+    for (const g of p.guides || []) s += `<line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="#5b6c61" stroke-width="0.05" stroke-dasharray="0.34,0.24" opacity="0.8"/>`;
     for (const n of p.notches || []) s += `<circle cx="${n.x}" cy="${n.y}" r="0.16" fill="${SEW}"/>`;
     s += `<text x="${p.bbF.x0 + p.bbF.w / 2}" y="${p.labelY}" font-size="0.62" text-anchor="middle" fill="${INK}">${p.name}（${p.count}）</text>`;
     return s;
@@ -77,6 +78,7 @@
         <tr><th>首ぐり幅</th><td>${fmt(r.neckW)} cm</td><th>首ぐり深さ</th><td>${fmt(r.neckD)} cm</td></tr>
         <tr><th>袖の付け根幅</th><td>${fmt(r.Ws)} cm</td><th>袖口幅</th><td>${fmt(r.sleeve.cuffWidth)} cm</td></tr>
         <tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
+        <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>
       </table>`;
     els.warnings.innerHTML = r.warnings.map((w) => `<p>${w}</p>`).join("");
     return r;

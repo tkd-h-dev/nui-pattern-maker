@@ -5,8 +5,11 @@
  * - 対象のぬいは肩がなく頭と胴が丸くつながり、腕が真横に出ている体型。
  *   肩の縫い目を取る場所がないため、セットイン（別袖＋袖ぐり）はやめて
  *   ラグランをベースにする（docs/shape.md 参照）。
- * - 身頃は前・後で同形の1パーツ（ぬいは前後で体型が変わることが少ないため）。
- *   首ぐりも前後共通。身頃パーツを2枚作って使う。ダーツなし。
+ * - 身頃は前・後で同形が基本（ぬいは前後で体型が変わることが少ないため）。
+ *   首ぐりも前後共通。ダーツなし。
+ * - 前身頃は1枚。後身頃は背中の真ん中で左右2つに分け、それぞれ中心を
+ *   越える重なり代を持たせ、重ねてマジックテープで留める
+ *   （ぬい服の一般的な着せ方。2026-12-08 追加）。
  * - 身頃の輪郭: 首ぐりの端から脇まで斜めに「ラグラン線」を引き、
  *   脇から裾までは縦まっすぐ。肩線・袖ぐりはない。
  * - 袖は左右対称の1パーツ。上辺（首側の短い辺）から脇までラグラン線が下り、
@@ -103,6 +106,7 @@ const DEFAULTS = {
   raglanDepthRatio: 0.45, // 脇の深さ（首元から脇までの縦）= 腕回り(ゆとり後) × この比率
   neckDepthRatio: 0.20,   // 首ぐり深さ = 首幅 × この比率（前後共通。深くすると衿が開きすぎる）
   sleeveTopWidth: 1.0,    // 袖の上辺（首側）の幅 cm。小さいほど首元に集まる
+  velcroOverlap: 1.5,     // 後身頃の重なり代の幅（左右が重なる帯の幅）cm。マジックテープ用
 };
 
 function computePattern(input = {}) {
@@ -178,6 +182,24 @@ function computePattern(input = {}) {
 
   const raglanBodyLen = polyLen(ragR);
 
+  /* --- 後身頃（背中の真ん中で左右に分割・マジックテープ用） ---
+     後身頃は bodyPts と同じ輪郭を、中心（x=cx）で左右に分ける。
+     各半分は中心を ov だけ越える重なり代を持ち、閉じたとき左右が
+     幅 velcroOverlap の帯で重なる。その帯にマジックテープを付ける。
+     右半分は左半分の鏡像なので、型紙としては左右対称。 */
+  const ov = Math.min(o.velcroOverlap / 2, neckA - 0.3); // 片側の重なり代
+  const yArcAt = (x) => neckD * Math.sqrt(Math.max(0, 1 - Math.pow((x - cx) / neckA, 2)));
+  const backLeftPts = [];
+  backLeftPts.push({ x: cx + ov, y: yArcAt(cx + ov) });        // 中心側の辺の上端（首ぐり弧の上）
+  backLeftPts.push({ x: cx + ov, y: L });                       // 中心側の辺 → 裾
+  backLeftPts.push({ x: 0, y: L });                             // 裾
+  for (let i = 0; i < ragL.length; i++) backLeftPts.push(ragL[i]); // 左脇 (0, D) → 左ラグラン線 → 首ぐり左端
+  for (let i = 1; i < neckArc.length; i++) {                    // 首ぐり弧（左端→中心→重なり代の端の手前まで）
+    if (neckArc[i].x >= cx + ov - 1e-9) break;
+    backLeftPts.push(neckArc[i]);
+  }
+  const backRightPts = backLeftPts.map((p) => ({ x: Wb - p.x, y: p.y })).reverse(); // 鏡像（巻き方向も戻す）
+
   /* --- 袖（ラグラン・左右対称の1パーツ） ---
      輪郭: 上辺左端 → 上辺右端 →（ラグラン線）→ 右脇 → 袖口右 → 袖口左
            → 左脇 →（ラグラン線）→ 上辺左端
@@ -202,15 +224,38 @@ function computePattern(input = {}) {
 
   const raglanSleeveLen = polyLen(sRagR);
 
+  const bodyGrain = { grainY0: D + 0.5, grainY1: Math.min(Math.max(D + 0.9, L - 2.0), L - 1.15), labelY: L - 0.8 };
   const pieces = [
     {
-      id: "body", name: "身頃（前・後 同形）", count: "2枚（前1枚・後1枚、同じ型紙）",
+      id: "body", name: "身頃（前）", count: "1枚",
       pts: bodyPts, fill: "#fbe7df",
-      grainX: cx, grainY0: D + 0.5, grainY1: Math.min(Math.max(D + 0.9, L - 2.0), L - 1.15), labelY: L - 0.8,
+      grainX: cx, ...bodyGrain,
       notches: [
         { x: (cx + neckA + Wb) / 2, y: D / 2 },   // 右ラグラン線の中点（合印）
         { x: (cx - neckA) / 2, y: D / 2 },        // 左ラグラン線の中点（合印）
         { x: Wb, y: D }, { x: 0, y: D },          // 脇の点
+      ],
+    },
+    {
+      id: "back", name: "後身頃（左）", count: "1枚",
+      pts: backLeftPts, fill: "#fbe7df",
+      grainX: (cx + ov) / 2, ...bodyGrain,
+      guides: [{ x1: cx, y1: neckD, x2: cx, y2: L }], // 本当の中心線（重なり代の目安）
+      notches: [
+        { x: (cx - neckA) / 2, y: D / 2 },        // 左ラグラン線の中点（合印）
+        { x: 0, y: D },                           // 脇の点
+        { x: cx + ov, y: (yArcAt(cx + ov) + L) / 2 }, // 中心側の辺の中点（テープ位置の目安）
+      ],
+    },
+    {
+      id: "back", name: "後身頃（右）", count: "1枚",
+      pts: backRightPts, fill: "#fbe7df",
+      grainX: Wb - (cx + ov) / 2, ...bodyGrain,
+      guides: [{ x1: cx, y1: neckD, x2: cx, y2: L }], // 本当の中心線（重なり代の目安）
+      notches: [
+        { x: Wb - (cx - neckA) / 2, y: D / 2 },   // 右ラグラン線の中点（合印）
+        { x: Wb, y: D },                          // 脇の点
+        { x: cx - ov, y: (yArcAt(cx + ov) + L) / 2 }, // 中心側の辺の中点（テープ位置の目安）
       ],
     },
     {
@@ -236,6 +281,7 @@ function computePattern(input = {}) {
     Be, Ne, Ae, Wb, Ws,
     neckW, neckD,
     raglan: { depth: D, len: Lr, bodyLen: raglanBodyLen, sleeveLen: raglanSleeveLen, drop: dropS },
+    velcro: { band: ov * 2, each: ov }, // 後身頃の重なり帯の幅と、片側の重なり代
     sleeve: { drop: dropS, topWidth: o.sleeveTopWidth, cuffWidth, totalLen: cuffY },
     lengths: {
       raglanBody: raglanBodyLen,
