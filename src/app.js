@@ -291,6 +291,10 @@
   $("btnDelPreset").addEventListener("click", () => {
     const name = presetListEl.value;
     if (!name || !(name in presetMap)) return;
+    if (!window.confirm(`「${name}」を削除しますか？`)) {
+      presetMsgEl.textContent = "削除をやめました。";
+      return;
+    }
     delete presetMap[name];
     persistPresets();
     refreshPresetList();
