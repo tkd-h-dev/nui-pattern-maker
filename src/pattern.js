@@ -64,32 +64,41 @@ function ellipseArc(cx, cy, a, b, t0, t1, n) {
 }
 function halfEllipseLen(a, b) { return polyLen(ellipseArc(0, 0, a, b, 0, Math.PI, 64)); }
 
-/** 多角形の外側オフセット（縫い代）。凹角でも破綻しにくいようミッターを制限する */
-function offsetPolygon(pts, d) {
+/** 多角形の外側オフセット（縫い代）。辺ごとに距離を変えられる版。
+ *  頂点は前後の辺のオフセット直線の交点。凹角でも破綻しにくいようミッターを制限する */
+function offsetPolygonVar(pts, dists) {
+  const n = pts.length;
   let area = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[(i + 1) % pts.length];
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n];
     area += p.x * q.y - q.x * p.y;
   }
   const sgn = area >= 0 ? 1 : -1;
-  const normal = (a, b) => {
+  const normals = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
     const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-    return { x: sgn * dy / len, y: -sgn * dx / len };
-  };
+    normals.push({ x: sgn * dy / len, y: -sgn * dx / len });
+  }
   const out = [];
-  for (let i = 0; i < pts.length; i++) {
-    const prev = pts[(i - 1 + pts.length) % pts.length], cur = pts[i], next = pts[(i + 1) % pts.length];
-    const n1 = normal(prev, cur), n2 = normal(cur, next);
-    let ax = n1.x + n2.x, ay = n1.y + n2.y;
-    const al = Math.hypot(ax, ay);
-    if (al < 1e-6) { out.push({ x: cur.x + n1.x * d, y: cur.y + n1.y * d }); continue; }
-    ax /= al; ay /= al;
-    const cos = ax * n1.x + ay * n1.y;
-    const scale = d / Math.max(cos, 0.34);
-    out.push({ x: cur.x + ax * scale, y: cur.y + ay * scale });
+  for (let i = 0; i < n; i++) {
+    const cur = pts[i];
+    const n1 = normals[(i - 1 + n) % n], n2 = normals[i];
+    const d1 = dists[(i - 1 + n) % n], d2 = dists[i];
+    const det = n1.x * n2.y - n1.y * n2.x;
+    let ux, uy;
+    if (Math.abs(det) < 1e-9) { ux = n1.x * (d1 + d2) / 2; uy = n1.y * (d1 + d2) / 2; }
+    else {
+      ux = (d1 * n2.y - n1.y * d2) / det;
+      uy = (n1.x * d2 - d1 * n2.x) / det;
+    }
+    const ul = Math.hypot(ux, uy), lim = Math.max(d1, d2) / 0.34;
+    if (ul > lim && ul > 0) { ux *= lim / ul; uy *= lim / ul; }
+    out.push({ x: cur.x + ux, y: cur.y + uy });
   }
   return out;
 }
+function offsetPolygon(pts, d) { return offsetPolygonVar(pts, pts.map(() => d)); }
 
 /* ---------- 型紙計算 ---------- */
 const DEFAULTS = {
@@ -118,6 +127,8 @@ const DEFAULTS = {
   yuki: 12,               // 裄丈 cm（着物用: 首の後ろ中心から袖口まで。袖の長さ未指定時の換算用）
   kimonoSleeveLength: null, // 袖の長さ cm（着物用: 脇から袖口まで。指定時は裄丈より優先）
   kimonoCollarWidth: null, // 衿の太さ cm（着物用: 仕上がり幅。未指定時は衿の幅で代用）
+  kimonoHemAllowance: null, // 裾・前あきの縫い代 cm（着物用: 三つ折りする縁だけ。未指定時は通常の縫い代）
+  kimonoHemAllowance: null, // 裾・前あきの縫い代 cm（着物用: 三つ折りする縁だけ。未指定時は通常の縫い代）
   sleeveDrop: 5,          // 袖丈（袂の長さ）cm（着物用: 肩から袂の下まで）
   skirtLength: 6,         // スカート丈 cm（ウエストから裾まで）
   gatherRatio: 1.5,       // ギャザー倍率（スカートの布幅 = ウエスト周り × この倍率）
@@ -392,6 +403,8 @@ function computePattern(input = {}) {
        縫うことで本物らしい縫い目を作る。5mmのつまみは幅1cmを消費するので、
        型紙側に1cm分を足しておく（衿はつまんだ後の長さで作る）。 */
     const TUCK = 1.0, HALF_TUCK = TUCK / 2;
+    // 裾と前あきの縦の縁は三つ折り始末にするため、縫い代を多めに取る
+    const hemAllow = sa > 0 ? (Number.isFinite(o.kimonoHemAllowance) ? clamp(o.kimonoHemAllowance, 0, 3) : sa) : 0;
     // 後身頃: 中心で左右に0.5cmずつ広げて首ぐり弧もろとも1cm分を足す。
     // 肩線・脇線の長さは変わらない（半分ごとに平行移動するため）。
     const arcSpread = [];
@@ -400,9 +413,12 @@ function computePattern(input = {}) {
       else if (p.x > cx + 1e-9) arcSpread.push({ x: p.x + HALF_TUCK, y: p.y });
       else arcSpread.push({ x: p.x - HALF_TUCK, y: p.y }, { x: p.x + HALF_TUCK, y: p.y });
     }
+    const backPtsK = [{ x: -HALF_TUCK, y: 0 }, ...arcSpread, { x: Wb + HALF_TUCK, y: 0 }, { x: Wb + HALF_TUCK, y: L }, { x: -HALF_TUCK, y: L }];
+    const backEdgeAllow = backPtsK.map(() => sa);
+    backEdgeAllow[backPtsK.length - 2] = hemAllow; // 裾の辺だけ三つ折り用に多め
     pieces.push({
       id: "kback", name: "後身頃（着物）", count: "1枚",
-      pts: [{ x: -HALF_TUCK, y: 0 }, ...arcSpread, { x: Wb + HALF_TUCK, y: 0 }, { x: Wb + HALF_TUCK, y: L }, { x: -HALF_TUCK, y: L }],
+      pts: backPtsK, edgeAllow: backEdgeAllow,
       fill: "#ffffff", grainX: cx, ...grainK,
       seams: [
         seam("shoulder", [{ x: -HALF_TUCK, y: 0 }, arcSpread[0]]),
@@ -441,15 +457,20 @@ function computePattern(input = {}) {
       const gx = okumiX + d;
       return { x1: gx, y1: diagYat(gx), x2: gx, y2: L };
     });
+    const frontEdgeAllow = frontPts.map(() => sa);
+    frontEdgeAllow[2] = hemAllow; // 前あきの縦の辺（三つ折り用）
+    frontEdgeAllow[3] = hemAllow; // 裾の辺（三つ折り用）
     pieces.push({
       id: "kfront", name: "前身頃（右・着物）", count: "1枚",
-      pts: frontPts, fill: "#ffffff", grainX: Wf * 0.35, ...grainK,
+      pts: frontPts, edgeAllow: frontEdgeAllow, fill: "#ffffff", grainX: Wf * 0.35, ...grainK,
       seams: frontSeams, guides: frontGuides, notches: [tapePt, { x: 0, y: AH }],
     });
     const mirrorX = (pts, w) => pts.map((p) => ({ x: w - p.x, y: p.y }));
+    // 左は鏡像＋点の並び反転に合わせて、辺ごとの縫い代も並べ替える
+    const frontEdgeAllowL = [frontEdgeAllow[3], frontEdgeAllow[2], frontEdgeAllow[1], frontEdgeAllow[0], frontEdgeAllow[4]];
     pieces.push({
       id: "kfront", name: "前身頃（左・着物）", count: "1枚",
-      pts: mirrorX(frontPts, panelW).reverse(), fill: "#ffffff", grainX: panelW - Wf * 0.35, ...grainK,
+      pts: mirrorX(frontPts, panelW).reverse(), edgeAllow: frontEdgeAllowL, fill: "#ffffff", grainX: panelW - Wf * 0.35, ...grainK,
       seams: frontSeams.map((s) => ({ ...s, pts: mirrorX(s.pts, panelW) })),
       guides: frontGuides.map((g) => ({ x1: panelW - g.x1, y1: g.y1, x2: panelW - g.x2, y2: g.y2 })),
       notches: [mirrorX([tapePt], panelW)[0], { x: panelW, y: AH }],
@@ -496,7 +517,7 @@ function computePattern(input = {}) {
       guides: [{ x1: 0, y1: cwK, x2: Lc, y2: cwK }], // 折り線
       notches: [{ x: collarEndExtra + diagLen + backArcLen / 2, y: 0 }], // 後ろ中心の目安
     });
-    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AH, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra };
+    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AH, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow };
   }
 
   /* --- ワンピース（スカートを付ける場合） ---
@@ -672,7 +693,7 @@ function computePattern(input = {}) {
   }
 
   for (const p of pieces) {
-    p.cutPts = sa > 0 ? offsetPolygon(p.pts, sa) : null;
+    p.cutPts = sa > 0 ? (p.edgeAllow ? offsetPolygonVar(p.pts, p.edgeAllow) : offsetPolygon(p.pts, sa)) : null;
     // 輪（折り）の辺は縫い代を付けない: 折り線上の裁ち切り点を正しい位置に戻す
     if (p.cutPts && p.foldFix) for (const f of p.foldFix) p.cutPts[f.i] = f.pt;
     p.bb = bbox(p.cutPts || p.pts);
@@ -705,7 +726,7 @@ function computePattern(input = {}) {
 
 /* ブラウザ（global）と Node（module）の両方で使えるようにする */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { computePattern, polyLen, offsetPolygon, linePts, DEFAULTS };
+  module.exports = { computePattern, polyLen, offsetPolygon, offsetPolygonVar, linePts, DEFAULTS };
 }
 if (typeof window !== "undefined") {
   window.NuiPattern = { computePattern, polyLen, offsetPolygon, linePts, DEFAULTS };

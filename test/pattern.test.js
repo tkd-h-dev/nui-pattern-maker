@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { computePattern, polyLen } = require("../src/pattern.js");
+const { computePattern, polyLen, offsetPolygon, offsetPolygonVar } = require("../src/pattern.js");
 
 const M = { chest: 32, length: 11, neck: 20, arm: 11, sleeveLength: 6, easePct: 10 };
 const SIZES = [M,
@@ -513,6 +513,21 @@ test("着物の衿の太さは専用入力で調整できる", () => {
   assert.equal(r.kimono.collarWidth, 3);
   const html = require("node:fs").readFileSync(__dirname + "/../index.html", "utf8");
   assert.ok(html.includes('id="inKimonoCollarW"'), "画面に衿の太さの入力がある");
+});
+
+test("着物: 裾と前あきの縦の縁だけ縫い代を多めにできる（三つ折り用）", () => {
+  const sq = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
+  const a = offsetPolygon(sq, 0.7), b = offsetPolygonVar(sq, [0.7, 0.7, 0.7, 0.7]);
+  assert.ok(a.every((p, i) => Math.abs(p.x - b[i].x) < 1e-9 && Math.abs(p.y - b[i].y) < 1e-9), "一律の距離なら従来のオフセットと一致");
+  const r = computePattern({ garment: "kimono", length: 10, kimonoHemAllowance: 1.5 });
+  const back = r.pieces.find((p) => p.id === "kback");
+  assert.ok(Math.abs(Math.max(...back.cutPts.map((p) => p.y)) - 11.5) < 1e-9, "後身頃の裾は1.5cm");
+  const fr = r.pieces.find((p) => p.name.includes("右"));
+  assert.ok(Math.abs(Math.max(...fr.cutPts.map((p) => p.x)) - (Math.max(...fr.pts.map((p) => p.x)) + 1.5)) < 1e-9, "右の前あきの縦の縁は1.5cm");
+  const fl = r.pieces.find((p) => p.name.includes("左"));
+  assert.ok(Math.abs(Math.min(...fl.cutPts.map((p) => p.x)) - (Math.min(...fl.pts.map((p) => p.x)) - 1.5)) < 1e-9, "左の前あきの縦の縁も1.5cm");
+  const html = require("node:fs").readFileSync(__dirname + "/../index.html", "utf8");
+  assert.ok(html.includes('id="inKimonoHemAllow"'), "画面に裾・前あきの縫い代の入力がある");
 });
 
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {
