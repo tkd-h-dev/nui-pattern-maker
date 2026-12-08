@@ -16,6 +16,8 @@
   label{ display:block; font-size:14px; margin:10px 0 4px; }
   label .hint{ color:var(--muted); font-size:12px; }
   input[type=number]{ width:100%; box-sizing:border-box; padding:8px; font-size:16px; border:1px solid #cbd5cd; border-radius:8px; }
+  .preset-row{ display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .preset-row input[type=text], .preset-row select{ flex:1; min-width:120px; box-sizing:border-box; padding:7px; font-size:14px; border:1px solid #cbd5cd; border-radius:8px; background:#fff; }
   .row{ display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap; }
   button{ padding:9px 14px; border-radius:9px; border:1px solid #cbd5cd; background:#fff; cursor:pointer; font-size:14px; }
   button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
@@ -58,6 +60,28 @@
       </div>
       <label for="inSkirtLen">スカート丈 <span class="hint">cm・ワンピース用（着丈がウエスト位置）</span></label><input id="inSkirtLen" type="number" step="0.5" min="2" value="6">
       <label for="inGather">ギャザー倍率 <span class="hint">スカートの布幅＝ウエスト×倍率</span></label><input id="inGather" type="number" step="0.1" min="1.2" max="3.5" value="2">
+      <div class="field">
+        <span>サーキュラーの広がり <span class="hint">小さいほど広がり控えめ</span></span>
+        <div class="sizes" role="group" aria-label="サーキュラースカートの広がり">
+          <button type="button" data-angle="360" aria-pressed="true">全円（360°）</button>
+          <button type="button" data-angle="270" aria-pressed="false">3/4円（270°）</button>
+          <button type="button" data-angle="180" aria-pressed="false">半円（180°）</button>
+          <button type="button" data-angle="90" aria-pressed="false">1/4円（90°）</button>
+        </div>
+      </div>
+      <div class="field">
+        <span>寸法を保存 <span class="hint">このブラウザに保存されます（ぬいごとに名前を付けて）</span></span>
+        <div class="preset-row">
+          <input id="presetName" type="text" placeholder="名前（例：ミッフィー）">
+          <button type="button" id="btnSavePreset">いまの寸法を保存</button>
+        </div>
+        <div class="preset-row">
+          <select id="presetList" aria-label="保存した寸法"></select>
+          <button type="button" id="btnLoadPreset">読み込み</button>
+          <button type="button" id="btnDelPreset">削除</button>
+        </div>
+        <p class="hint" id="presetMsg" style="margin:4px 0 0"></p>
+      </div>
       <div class="row">
         <button type="button" id="btnSeam" aria-pressed="true">縫い代あり</button>
       </div>

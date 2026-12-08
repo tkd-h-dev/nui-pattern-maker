@@ -116,6 +116,7 @@ const DEFAULTS = {
   garment: "tshirt",      // "tshirt" | "gather"（ワンピース＋ギャザースカート）| "circle"（ワンピース＋サーキュラースカート）
   skirtLength: 6,         // スカート丈 cm（ウエストから裾まで）
   gatherRatio: 2,         // ギャザー倍率（スカートの布幅 = ウエスト周り × この倍率）
+  circleAngle: 360,       // サーキュラースカートの広がり角度（度）: 360=全円 270=3/4円 180=半円 90=1/4円
 };
 
 function computePattern(input = {}) {
@@ -390,12 +391,14 @@ function computePattern(input = {}) {
       });
       skirtInfo = { len: skirtLen, ratio, flatWidth: flatW };
     } else {
-      /* サーキュラースカート: 内円の弧長がウエスト1周＋重なり代になる円環を、
-         身頃と同じく 前1枚＋後ろ左右 の3枚に分ける（1枚の円環だと重なり代の
-         ぶん輪郭が自分と重なってしまうため）。後ろ右だけ重なり代の角度 ω を
-         余分に取り、背中心で後ろ左に重なる。
-         角度 φ: 0=右脇、π/2=前中心、π=左脇、3π/2=背中心（y は下向き）。 */
-      const rIn = Be / (2 * Math.PI);
+      /* サーキュラースカート: ウエスト1周が広がり角度 Φ（全円=360°〜1/4円=90°）
+         の内円弧になる円環を、身頃と同じく 前1枚＋後ろ左右 の3枚に分ける
+         （1枚の円環だと重なり代のぶん輪郭が自分と重なってしまうため）。
+         後ろ右だけ重なり代の角度 ω を余分に取り、背中心で後ろ左に重なる。
+         内半径 r = ウエスト Be / Φ。前中心は φ=π/2（下向き、y は下向き）。 */
+      const angleDeg = clamp(o.circleAngle, 45, 360);
+      const Phi = (angleDeg * Math.PI) / 180; // 広がり角度（ラジアン）
+      const rIn = Be / Phi;
       const omega = o.velcroOverlap / rIn; // 重なり代ぶんの角度
       const R = rIn + skirtLen;
       const C = { x: R, y: R };
@@ -423,16 +426,19 @@ function computePattern(input = {}) {
           ...grain,
         });
       };
-      // 前（右脇→前中心→左脇）: 両端とも脇線
-      mkSkirt("スカート前（サーキュラー）", 0, Math.PI, "side", "side",
+      const FC = Math.PI / 2; // 前中心の方向
+      const grainBack = (a0, a1) => { // 後ろパーツの布目・ラベルは扇の中ほどに置く
+        const pm = P((rIn + R) / 2, (a0 + a1) / 2);
+        return { grainX: pm.x, grainY0: pm.y - skirtLen / 3, grainY1: pm.y + skirtLen / 3, labelY: pm.y + 0.7 };
+      };
+      // 前（脇→前中心→脇、広がり Φ/2）: 両端とも脇線
+      mkSkirt("スカート前（サーキュラー）", FC - Phi / 4, FC + Phi / 4, "side", "side",
         { grainX: C.x, grainY0: C.y + rIn + 0.6, grainY1: C.y + R - 1.6, labelY: C.y + R - 0.9 });
-      // 後ろ左（左脇→背中心）: 背中心側が合わせ
-      mkSkirt("スカート後（左）", Math.PI, (3 * Math.PI) / 2, "side", "back",
-        { grainX: C.x - R / 2, grainY0: C.y - R + 1.2, grainY1: C.y - rIn - 0.6, labelY: C.y - R / 2 });
-      // 後ろ右（背中心→右脇）: 重なり代ぶん背中心を越えて始まる。背中心側が合わせ
-      mkSkirt("スカート後（右）", (3 * Math.PI) / 2 - omega, 2 * Math.PI, "back", "side",
-        { grainX: C.x + R / 2, grainY0: C.y - R + 1.2, grainY1: C.y - rIn - 0.6, labelY: C.y - R / 2 });
-      skirtInfo = { len: skirtLen, rIn, R };
+      // 後ろ左（左脇→背中心、Φ/4）: 背中心側が合わせ
+      mkSkirt("スカート後（左）", FC + Phi / 4, FC + Phi / 2, "side", "back", grainBack(FC + Phi / 4, FC + Phi / 2));
+      // 後ろ右（背中心→右脇、Φ/4＋重なり代）: 重なり代ぶん背中心を越えて始まる。背中心側が合わせ
+      mkSkirt("スカート後（右）", FC - Phi / 2 - omega, FC - Phi / 4, "back", "side", grainBack(FC - Phi / 2 - omega, FC - Phi / 4));
+      skirtInfo = { len: skirtLen, rIn, R, angleDeg };
     }
   }
 

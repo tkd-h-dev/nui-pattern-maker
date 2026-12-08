@@ -360,6 +360,37 @@ test("サーキュラースカート: 前＋後ろ左右の3枚で、内円の�
   }
 });
 
+test("サーキュラーの広がりを選べる: 角度を狭めると内半径が大きくなり、内円の合計は変わらない", () => {
+  const full = computePattern({ garment: "circle", circleAngle: 360 });
+  const half = computePattern({ garment: "circle", circleAngle: 180 });
+  const quarter = computePattern({ garment: "circle", circleAngle: 90 });
+  assert.ok(Math.abs(full.skirt.rIn - full.Be / (2 * Math.PI)) < 0.01, "全円の内半径");
+  assert.ok(Math.abs(half.skirt.rIn - half.Be / Math.PI) < 0.01, "半円では内半径が約2倍");
+  assert.ok(Math.abs(quarter.skirt.rIn - quarter.Be / (Math.PI / 2)) < 0.01, "1/4円では内半径が約4倍");
+  for (const r of [full, half, quarter]) {
+    const total = r.pieces.filter((p) => p.id === "skirt")
+      .reduce((sum, p) => sum + polyLen(p.seams.find((s) => s.type === "waist").pts), 0);
+    assert.ok(Math.abs(total - (r.Be + 1.5)) < 0.15, `${r.skirt.angleDeg}°でも内円の合計がウエスト＋重なり代に合う: ${total}`);
+    assert.equal(r.skirt.angleDeg !== undefined, true);
+  }
+  // 半円の前スカートは全円より平たくなる（裾の広がりが控えめ）
+  const frontFull = full.pieces.find((p) => p.name.includes("スカート前"));
+  const frontHalf = half.pieces.find((p) => p.name.includes("スカート前"));
+  assert.ok(frontHalf.bbF.w < frontFull.bbF.w + 0.01 || frontHalf.bbF.h < frontFull.bbF.h, "半円は全円より控えめな形");
+});
+
+test("画面の保存機能と広がり選択の配線がある", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const app = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");
+  assert.ok(/let circleAngle/.test(app), "circleAngle が宣言されている（未宣言だと画面が止まる）");
+  assert.ok(app.includes("nuiPatternPresets.v1"), "寸法保存の保存先がある");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const id of ["presetName", "presetList", "btnSavePreset", "btnLoadPreset", "btnDelPreset"]) {
+    assert.ok(html.includes(`id="${id}"`), `index.html に ${id} がある`);
+  }
+  for (const a of ["360", "270", "180", "90"]) assert.ok(html.includes(`data-angle="${a}"`), `広がり ${a}° のボタンがある`);
+});
+
 test("表紙にも5cmチェックがある", () => {
   const r = computePattern({ ...M, seamOn: true, seamAllowance: 0.7 });
   const svg = pdf.coverSvg(r);

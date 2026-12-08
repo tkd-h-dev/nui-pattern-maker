@@ -17,6 +17,7 @@
   };
   let seamOn = true;
   let garment = "tshirt";
+  let circleAngle = 360; // サーキュラースカートの広がり（度）
   const PRESETS = {
     s: { chest: 24, length: 8, neck: 16, arm: 8, sleeve: 4.5 },
     m: { chest: 28.5, length: 6, neck: 20, arm: 8, sleeve: 3 }, // 基準 = ユーザーのぬいの実寸（2026-12-08）
@@ -33,7 +34,7 @@
       neckDepthAdj: num(els.neckDepth, 0), neckRoundness: num(els.neckRound, 0.35),
       neckDepthAdjF: num(els.neckDepthF, 0), neckDepthAdjB: num(els.neckDepthB, 0),
       neckRoundnessF: num(els.neckRoundF, 0), neckRoundnessB: num(els.neckRoundB, 0),
-      garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 2),
+      garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 2), circleAngle,
     };
   }
 
@@ -89,7 +90,7 @@
         <tr><th>袖の付け根幅</th><td>${fmt(r.Ws)} cm</td><th>袖口幅</th><td>${fmt(r.sleeve.cuffWidth)} cm</td></tr>
         <tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
         <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>
-        ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）`}</td></tr>` : ""}
+        ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "広がり／スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `${r.skirt.angleDeg}°・半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）`}</td></tr>` : ""}
       </table>` +
       `<p class="seam-legend">縫い合わせる線は色で対応しています（同じ色同士を縫います）: ` +
       Object.values(r.seamTypes).map((t) => `<span class="seam-chip" style="border-color:${t.color}"></span>${t.label}`).join("　") + `</p>`;
@@ -104,6 +105,13 @@
     btn.addEventListener("click", () => {
       garment = btn.dataset.garment;
       document.querySelectorAll("[data-garment]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      render();
+    });
+  });
+  document.querySelectorAll("[data-angle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      circleAngle = Number(btn.dataset.angle) || 360;
+      document.querySelectorAll("[data-angle]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       render();
     });
   });
@@ -124,6 +132,84 @@
       render();
     });
   });
+  /* 寸法の保存（このブラウザの localStorage に名前付きで保存。
+     寸法・ゆとり・縫い代・衿の微調整・スカート設定・種類・広がりを一式で覚える） */
+  const LS_KEY = "nuiPatternPresets.v1";
+  const presetNameEl = $("presetName"), presetListEl = $("presetList"), presetMsgEl = $("presetMsg");
+  function collectSettings() {
+    return {
+      chest: els.chest.value, length: els.length.value, neck: els.neck.value, arm: els.arm.value,
+      sleeve: els.sleeve.value, ease: els.ease.value, seam: els.seam.value,
+      neckDepth: els.neckDepth.value, neckRound: els.neckRound.value,
+      neckDepthF: els.neckDepthF.value, neckDepthB: els.neckDepthB.value,
+      neckRoundF: els.neckRoundF.value, neckRoundB: els.neckRoundB.value,
+      skirtLen: els.skirtLen.value, gather: els.gather.value,
+      garment, circleAngle, seamOn,
+    };
+  }
+  function applySettings(s) {
+    if (!s) return;
+    const set = (el, v) => { if (v !== undefined && v !== null && v !== "") el.value = v; };
+    set(els.chest, s.chest); set(els.length, s.length); set(els.neck, s.neck); set(els.arm, s.arm);
+    set(els.sleeve, s.sleeve); set(els.ease, s.ease); set(els.seam, s.seam);
+    set(els.neckDepth, s.neckDepth); set(els.neckRound, s.neckRound);
+    set(els.neckDepthF, s.neckDepthF); set(els.neckDepthB, s.neckDepthB);
+    set(els.neckRoundF, s.neckRoundF); set(els.neckRoundB, s.neckRoundB);
+    set(els.skirtLen, s.skirtLen); set(els.gather, s.gather);
+    if (s.garment) garment = s.garment;
+    if (s.circleAngle) circleAngle = s.circleAngle;
+    if (typeof s.seamOn === "boolean") {
+      seamOn = s.seamOn;
+      els.btnSeam.setAttribute("aria-pressed", String(seamOn));
+      els.btnSeam.textContent = seamOn ? "縫い代あり" : "縫い代なし";
+    }
+    document.querySelectorAll("[data-garment]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.garment === garment)));
+    document.querySelectorAll("[data-angle]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.angle) === circleAngle)));
+    render();
+  }
+  function loadPresetMap() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; } }
+  function storePresetMap(m) { try { localStorage.setItem(LS_KEY, JSON.stringify(m)); return true; } catch (e) { return false; } }
+  function refreshPresetList(selectName) {
+    const names = Object.keys(loadPresetMap());
+    presetListEl.innerHTML = "";
+    if (!names.length) {
+      const op = new Option("（保存なし）", ""); op.disabled = true; presetListEl.appendChild(op);
+    } else {
+      for (const n of names) presetListEl.appendChild(new Option(n, n));
+      if (selectName && names.includes(selectName)) presetListEl.value = selectName;
+    }
+    $("btnLoadPreset").disabled = !names.length;
+    $("btnDelPreset").disabled = !names.length;
+  }
+  $("btnSavePreset").addEventListener("click", () => {
+    const name = presetNameEl.value.trim();
+    if (!name) { presetMsgEl.textContent = "名前を入れてから保存してください。"; return; }
+    const m = loadPresetMap();
+    const existed = name in m;
+    m[name] = collectSettings();
+    if (!storePresetMap(m)) { presetMsgEl.textContent = "保存できませんでした（このブラウザで保存機能が使えません）。"; return; }
+    refreshPresetList(name);
+    presetMsgEl.textContent = existed ? `「${name}」を上書き保存しました。` : `「${name}」を保存しました。`;
+  });
+  $("btnLoadPreset").addEventListener("click", () => {
+    const name = presetListEl.value;
+    const m = loadPresetMap();
+    if (!name || !m[name]) return;
+    applySettings(m[name]);
+    presetNameEl.value = name;
+    presetMsgEl.textContent = `「${name}」を読み込みました。`;
+  });
+  $("btnDelPreset").addEventListener("click", () => {
+    const name = presetListEl.value;
+    const m = loadPresetMap();
+    if (!name || !(name in m)) return;
+    delete m[name];
+    storePresetMap(m);
+    refreshPresetList();
+    presetMsgEl.textContent = `「${name}」を削除しました。`;
+  });
+  refreshPresetList();
+
   $("btnSvg").addEventListener("click", () => {
     const blob = new Blob([fullSvg(render(), true)], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
