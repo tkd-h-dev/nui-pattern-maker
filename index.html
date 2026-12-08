@@ -10,12 +10,17 @@
   body{ font-family:sans-serif; color:var(--ink); margin:0; padding:20px; background:#fff; }
   main{ max-width:980px; margin:0 auto; }
   h1{ font-size:22px; }
-  .form-sec{ font-size:15px; font-weight:bold; color:var(--accent); margin:16px 0 2px; }
+  .form-sec{ font-size:15px; font-weight:bold; color:var(--accent); margin:16px 0 2px; border-left:4px solid var(--accent); padding-left:8px; }
+  .make-box{ background:#fff; border:2px solid var(--accent); border-radius:12px; padding:2px 12px 12px; margin-top:14px; }
+  .make-title{ font-size:15px; font-weight:bold; color:var(--accent); margin:10px 0 0; }
+  .seg{ background:#e2eae4; border-radius:10px; padding:4px; gap:4px; }
+  .seg button{ border:none; background:transparent; border-radius:7px; }
+  .seg button[aria-pressed="true"]{ background:var(--accent); color:#fff; box-shadow:0 1px 3px rgba(20,40,30,.35); }
   .field{ margin-top:12px; }
   .field > span{ display:block; font-size:14px; margin-bottom:4px; }
   .field .hint{ color:var(--muted); font-size:12px; }
   .sizes{ display:flex; gap:6px; flex-wrap:wrap; }
-  details.opts{ margin-top:16px; border-top:1px solid #d8e0d8; padding-top:10px; }
+  details.opts{ margin-top:16px; background:#fff; border:1.5px dashed #b7c6ba; border-radius:10px; padding:10px 12px 12px; }
   details.opts summary{ cursor:pointer; font-size:15px; font-weight:bold; color:var(--accent); }
   .grid{ display:grid; grid-template-columns:300px 1fr; gap:20px; align-items:start; }
   .preview-col{ position:sticky; top:12px; }
@@ -42,7 +47,7 @@
   <h1>ぬい服パターンナー</h1>
   <div class="grid">
     <section class="card">
-      <div class="row" role="group" aria-label="サイズプリセット">
+      <div class="row seg" role="group" aria-label="サイズプリセット">
         <button type="button" data-preset="s">S</button>
         <button type="button" data-preset="m" aria-pressed="true">M</button>
         <button type="button" data-preset="l">L</button>
@@ -56,14 +61,16 @@
       <label for="inEase">ゆとり（身幅） <span class="hint">%・胴回りと首回りに効く</span></label><input id="inEase" type="number" step="1" value="10">
       <label for="inEaseArm">ゆとり（袖） <span class="hint">%・腕回りだけに効く</span></label><input id="inEaseArm" type="number" step="1" value="10">
       <label for="inSeam">縫い代 <span class="hint">cm</span></label><input id="inSeam" type="number" step="0.1" value="0.7">
-      <div class="row" role="group" aria-label="服の種類">
+      <div class="make-box">
+      <div class="make-title">作るもの</div>
+      <div class="row seg" role="group" aria-label="服の種類">
         <button type="button" data-garment="tshirt" aria-pressed="true">Tシャツ</button>
         <button type="button" data-garment="gather" aria-pressed="false">ワンピース（ギャザー）</button>
         <button type="button" data-garment="circle" aria-pressed="false">ワンピース（サーキュラー）</button>
       </div>
       <div class="field">
         <span>衿 <span class="hint">付けると衿のパーツが増えます</span></span>
-        <div class="sizes" role="group" aria-label="衿の種類">
+        <div class="sizes seg" role="group" aria-label="衿の種類">
           <button type="button" data-collar="none" aria-pressed="true">なし</button>
           <button type="button" data-collar="round" aria-pressed="false">丸衿</button>
           <button type="button" data-collar="regular" aria-pressed="false">レギュラーカラー</button>
@@ -73,12 +80,13 @@
       <label for="inGather">ギャザー倍率 <span class="hint">スカートの布幅＝ウエスト×倍率</span></label><input id="inGather" type="number" step="0.1" min="1.2" max="3.5" value="2">
       <div class="field">
         <span>サーキュラーの広がり <span class="hint">小さいほど広がり控えめ</span></span>
-        <div class="sizes" role="group" aria-label="サーキュラースカートの広がり">
+        <div class="sizes seg" role="group" aria-label="サーキュラースカートの広がり">
           <button type="button" data-angle="360" aria-pressed="true">全円（360°）</button>
           <button type="button" data-angle="270" aria-pressed="false">3/4円（270°）</button>
           <button type="button" data-angle="180" aria-pressed="false">半円（180°）</button>
           <button type="button" data-angle="90" aria-pressed="false">1/4円（90°）</button>
         </div>
+      </div>
       </div>
       <details class="opts">
         <summary>オプション：衿の形の微調整</summary>
