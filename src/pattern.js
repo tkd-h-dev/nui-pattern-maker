@@ -117,6 +117,7 @@ const DEFAULTS = {
   garment: "tshirt",      // "tshirt" | "gather"（ワンピース＋ギャザー）| "circle"（ワンピース＋サーキュラー）| "kimono"（着物・前で重ねて留める）
   yuki: 12,               // 裄丈 cm（着物用: 首の後ろ中心から袖口まで。袖の長さ未指定時の換算用）
   kimonoSleeveLength: null, // 袖の長さ cm（着物用: 脇から袖口まで。指定時は裄丈より優先）
+  kimonoCollarWidth: null, // 衿の太さ cm（着物用: 仕上がり幅。未指定時は衿の幅で代用）
   sleeveDrop: 5,          // 袖丈（袂の長さ）cm（着物用: 肩から袂の下まで）
   skirtLength: 6,         // スカート丈 cm（ウエストから裾まで）
   gatherRatio: 1.5,       // ギャザー倍率（スカートの布幅 = ウエスト周り × この倍率）
@@ -482,7 +483,7 @@ function computePattern(input = {}) {
     const diagLen = Math.hypot(DP.x - NP.x, DP.y - NP.y);
     const backArcLen = polyLen(neckArcB);
     const Lc = 2 * diagLen + backArcLen + 2 * collarEndExtra;
-    const cwK = clamp(o.collarWidth, 1.2, 3.5); // 衿の仕上がり幅
+    const cwK = Number.isFinite(o.kimonoCollarWidth) ? clamp(o.kimonoCollarWidth, 1.2, 3.5) : clamp(o.collarWidth, 1.2, 3.5); // 衿の太さ（仕上がり幅）
     pieces.push({
       id: "kcollar", name: "衿（着物）", count: "1枚",
       pts: [{ x: 0, y: 0 }, { x: Lc, y: 0 }, { x: Lc, y: 2 * cwK }, { x: 0, y: 2 * cwK }],

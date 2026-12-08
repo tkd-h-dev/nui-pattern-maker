@@ -505,6 +505,16 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   assert.ok(html.includes('data-garment="kimono"') && html.includes('id="inKimonoSleeve"') && html.includes('id="inSleeveDrop"'), "画面に着物ボタンと着物用寸法がある");
 });
 
+test("着物の衿の太さは専用入力で調整できる", () => {
+  const r = computePattern({ garment: "kimono", kimonoCollarWidth: 3 });
+  const kc = r.pieces.find((p) => p.id === "kcollar");
+  const ys = kc.pts.map((p) => p.y);
+  assert.ok(Math.abs(Math.max(...ys) - Math.min(...ys) - 6) < 1e-9, "衿の帯の高さ＝太さ×2（折るため）");
+  assert.equal(r.kimono.collarWidth, 3);
+  const html = require("node:fs").readFileSync(__dirname + "/../index.html", "utf8");
+  assert.ok(html.includes('id="inKimonoCollarW"'), "画面に衿の太さの入力がある");
+});
+
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {
   const fs = require("fs");
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");

@@ -12,7 +12,7 @@
     neckDepthF: $("inNeckDepthF"), neckDepthB: $("inNeckDepthB"),
     neckRoundF: $("inNeckRoundF"), neckRoundB: $("inNeckRoundB"),
     skirtLen: $("inSkirtLen"), gather: $("inGather"), collarW: $("inCollarW"),
-    kimonoSleeve: $("inKimonoSleeve"), sleeveDrop: $("inSleeveDrop"),
+    kimonoSleeve: $("inKimonoSleeve"), sleeveDrop: $("inSleeveDrop"), kimonoCollarW: $("inKimonoCollarW"),
     preview: $("preview"), specs: $("specs"), warnings: $("warnings"),
     pdfStatus: $("pdfStatus"), btnSeam: $("btnSeam"),
   };
@@ -39,6 +39,7 @@
       garment, skirtLength: num(els.skirtLen, 6), gatherRatio: num(els.gather, 1.5), circleAngle,
       collar, collarWidth: num(els.collarW, 1.8),
       kimonoSleeveLength: num(els.kimonoSleeve, 4.2), sleeveDrop: num(els.sleeveDrop, 5),
+      kimonoCollarWidth: num(els.kimonoCollarW, 2.2),
     };
   }
 
@@ -109,6 +110,7 @@
     $("fldCollar").style.display = kimono ? "none" : "";
     $("fldKimonoSleeve").style.display = kimono ? "" : "none";
     $("fldSleeveDrop").style.display = kimono ? "" : "none";
+    $("fldKimonoCollar").style.display = kimono ? "" : "none";
     const r = window.NuiPattern.computePattern(readInputs());
     els.preview.innerHTML = fullSvg(r, false);
     els.specs.innerHTML =
@@ -128,7 +130,7 @@
     return r;
   }
 
-  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.easeArm, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather, els.collarW, els.kimonoSleeve, els.sleeveDrop]) {
+  for (const el of [els.chest, els.length, els.neck, els.arm, els.sleeve, els.ease, els.easeArm, els.seam, els.neckDepth, els.neckRound, els.neckDepthF, els.neckDepthB, els.neckRoundF, els.neckRoundB, els.skirtLen, els.gather, els.collarW, els.kimonoSleeve, els.sleeveDrop, els.kimonoCollarW]) {
     el.addEventListener("input", render);
   }
   document.querySelectorAll("[data-collar]").forEach((btn) => {
@@ -143,7 +145,6 @@
   document.querySelectorAll("[data-garment]").forEach((btn) => {
     btn.addEventListener("click", () => {
       garment = btn.dataset.garment;
-      if (garment === "kimono") els.collarW.value = 2.2; // 着物の衿の仕上がり幅の初期値
       document.querySelectorAll("[data-garment]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       render();
     });
@@ -188,6 +189,7 @@
       skirtLen: els.skirtLen.value, gather: els.gather.value,
       garment, circleAngle, seamOn, collar, collarWidth: els.collarW.value,
       kimonoSleeveLength: els.kimonoSleeve.value, sleeveDrop: els.sleeveDrop.value,
+      kimonoCollarWidth: els.kimonoCollarW.value,
     };
   }
   function applySettings(s) {
@@ -208,6 +210,10 @@
       if (Number.isFinite(converted)) els.kimonoSleeve.value = Math.max(1, converted).toFixed(1);
     }
     set(els.sleeveDrop, s.sleeveDrop);
+    set(els.kimonoCollarW, s.kimonoCollarWidth);
+    if ((s.kimonoCollarWidth === undefined || s.kimonoCollarWidth === null || s.kimonoCollarWidth === "") && s.garment === "kimono" && s.collarWidth !== undefined) {
+      set(els.kimonoCollarW, s.collarWidth); // 旧形式の保存（共用の衿の幅）から引き継ぐ
+    }
     if (s.collar) collar = s.collar;
     if (s.garment) garment = s.garment;
     if (s.circleAngle) circleAngle = s.circleAngle;
