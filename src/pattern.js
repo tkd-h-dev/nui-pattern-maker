@@ -405,14 +405,16 @@ function computePattern(input = {}) {
         .concat(cubicBez({ x: cx, y: arcDepthK }, { x: cx + kB * a, y: arcDepthK }, { x: cx + a - kB * a, y: arcDepthK * 0.95 }, { x: cx + a, y: 0 }, 16).slice(1));
     };
     const neckTargetK = Ne / 2; // 後ろ首ぐりの目標の長さ
-    const sMinK = 0.5, sMaxK = Math.max(sMinK, Wb / 2 - 1.5); // 肩幅の範囲（縫える最小〜弧を残す最大）
+    // 肩幅の上限は1cm（ぬいは肩がほぼなく、それ以上は寸法を取りすぎる。
+    // 2026-12-09 ユーザー指摘）。目標に届かない場合は1cmで止め、
+    // 後ろ首ぐりの弧は目標より長めになる（通常ケースなので警告はしない）。
+    const sMinK = 0.5, sMaxK = Math.min(1.0, Math.max(sMinK, Wb / 2 - 1.5));
     let shoulderK;
     if (polyLen(arcOfK(sMinK)) <= neckTargetK) {
       shoulderK = sMinK;
       warnings.push("首回りが大きいため、肩幅を最小にしても後ろ首ぐりが首回りの半分より短くなります。");
     } else if (polyLen(arcOfK(sMaxK)) >= neckTargetK) {
-      shoulderK = sMaxK;
-      warnings.push("首回りが小さいため、肩幅を最大にしても後ろ首ぐりが首回りの半分より長くなります。");
+      shoulderK = sMaxK; // 肩幅の上限1cmで頭打ち（後ろ弧は目標より長くなる）
     } else {
       let lo = sMinK, hi = sMaxK; // 弧の長さは肩幅が大きいほど短くなる
       for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (polyLen(arcOfK(mid)) > neckTargetK) lo = mid; else hi = mid; }
@@ -420,8 +422,8 @@ function computePattern(input = {}) {
     }
     const neckX = shoulderK; // 脇から首元までの距離（肩線の長さ。前後で一致）
     const neckArcK = arcOfK(shoulderK);
-    const Wf = Wb * 0.72; // 前身頃の幅（打ち合わせの深さを含む）
-    const diagY = clamp(L * 0.55, 1.5, L - 1); // 打ち合わせの線が内側の端に届く高さ
+    const Wf = Wb * 0.80; // 前身頃の幅（打ち合わせの深さを含む。重なりを多めに取る）
+    const diagY = clamp(L * 0.35, 1.5, L - 1); // 打ち合わせの線が内側の端に届く高さ（ぬいは胴が短いので、人間より上の位置で終わらせる）
     const NP = { x: neckX, y: 0 }, DP = { x: Wf, y: diagY };
     const grainK = { grainY0: L * 0.35, grainY1: L * 0.65, labelY: L - 0.8 };
     /* つまみ（疑似縫い目）: 背中心とおくみ線は布一体のまま、5mmつまんで
@@ -469,22 +471,30 @@ function computePattern(input = {}) {
     const DPf = { x: DP.x + TUCK, y: DP.y }; // つまみ分を足した後の打ち合わせの端
     const CORNERf = { x: Wf + TUCK, y: L }; // 同じく裾の内側の角
     const panelW = CORNERf.x; // 前身頃の型紙の幅（鏡像の基準）
-    const frontPts = [{ x: 0, y: 0 }, NP, DPf, CORNERf, { x: 0, y: L }];
-    const tapePt = { x: NP.x + (DPf.x - NP.x) * 0.55, y: NP.y + (DPf.y - NP.y) * 0.55 }; // 合わせを留める位置の目安
+    /* 斜め線は「つまんだ後に一直線」になるよう、つまみの帯の部分だけ
+       水平な段を入れて描く。つまむと段が折り込まれて消え、仕上がりの
+       斜め線は NP→DP の直線になる（段がないと、つまんだ帯の両端で
+       斜め線に段差が出てしまう）。つまみのガイド3本の上端も段の高さでそろう。 */
+    const yA = NP.y + ((okumiX - NP.x) / (DP.x - NP.x)) * (DP.y - NP.y); // 仕上がりの斜め線がおくみ線と交わる高さ
+    const diagA = { x: okumiX, y: yA }; // 段の始まり（おくみ線の上端）
+    const diagB = { x: okumiX + TUCK, y: yA }; // 段の終わり
+    const frontPts = [{ x: 0, y: 0 }, NP, diagA, diagB, DPf, CORNERf, { x: 0, y: L }];
+    // 合わせを留める位置の目安: 仕上がりの斜め線の55%地点（つまみの帯より外側なら型紙では+つまみ分）
+    const tapeFin = { x: NP.x + (DP.x - NP.x) * 0.55, y: NP.y + (DP.y - NP.y) * 0.55 };
+    const tapePt = { x: tapeFin.x > okumiX ? tapeFin.x + TUCK : tapeFin.x, y: tapeFin.y };
     const frontSeams = [
       seam("shoulder", [{ x: 0, y: 0 }, NP]),
-      seam("neck", [NP, DPf]),
+      seam("neck", [NP, diagA, diagB, DPf]),
       seam("attach", [{ x: 0, y: 0 }, { x: 0, y: AH }]),
       seam("side", [{ x: 0, y: AH }, { x: 0, y: L }]),
     ];
-    const diagYat = (x) => Math.max(0, NP.y + ((x - NP.x) / (DPf.x - NP.x)) * (DPf.y - NP.y)); // 斜め線上の高さ
-    const frontGuides = [0, HALF_TUCK, TUCK].map((d) => { // おくみ線・山・おくみ側の折り位置（すべて縦）
+    const frontGuides = [0, HALF_TUCK, TUCK].map((d) => { // おくみ線・山・おくみ側の折り位置（すべて縦、上端は段の高さ）
       const gx = okumiX + d;
-      return { x1: gx, y1: diagYat(gx), x2: gx, y2: L };
+      return { x1: gx, y1: yA, x2: gx, y2: L };
     });
     const frontEdgeAllow = frontPts.map(() => sa);
-    frontEdgeAllow[2] = hemAllow; // 前あきの縦の辺（三つ折り用）
-    frontEdgeAllow[3] = hemAllow; // 裾の辺（三つ折り用）
+    frontEdgeAllow[4] = hemAllow; // 前あきの縦の辺（三つ折り用）
+    frontEdgeAllow[5] = hemAllow; // 裾の辺（三つ折り用）
     pieces.push({
       id: "kfront", name: "前身頃（右・着物）", count: "1枚",
       pts: frontPts, edgeAllow: frontEdgeAllow, fill: "#ffffff", grainX: Wf * 0.35, ...grainK,
@@ -492,7 +502,7 @@ function computePattern(input = {}) {
     });
     const mirrorX = (pts, w) => pts.map((p) => ({ x: w - p.x, y: p.y }));
     // 左は鏡像＋点の並び反転に合わせて、辺ごとの縫い代も並べ替える
-    const frontEdgeAllowL = [frontEdgeAllow[3], frontEdgeAllow[2], frontEdgeAllow[1], frontEdgeAllow[0], frontEdgeAllow[4]];
+    const frontEdgeAllowL = frontEdgeAllow.map((_, j) => j < frontEdgeAllow.length - 1 ? frontEdgeAllow[frontEdgeAllow.length - 2 - j] : frontEdgeAllow[frontEdgeAllow.length - 1]);
     pieces.push({
       id: "kfront", name: "前身頃（左・着物）", count: "1枚",
       pts: mirrorX(frontPts, panelW).reverse(), edgeAllow: frontEdgeAllowL, fill: "#ffffff", grainX: panelW - Wf * 0.35, ...grainK,
