@@ -398,25 +398,27 @@ function computePattern(input = {}) {
     let AH = clamp(Ae * 0.55, 1.5, Math.max(sd - 0.3, 1.2)); // 袖付けの長さ（脇の上部・縦の距離）
     AH = Math.min(AH, L - 1.2, sd - 0.3); // 袖付けが袖の丈に収まるように
     const AHs = AH; // 袖付けの長さ（身頃・袖で一致させる）
-    /* 脇線の外側への寄り: 袖付けの範囲（上部AHのあいだ）は0にして
+    let insetK = 0; // 脇の角を内側に寄せる量（肩の折りを短くするため。首ぐりの弧を解いた後に決まる）
+    /* 脇線の外側への寄り: 袖付けの範囲（上部AHのあいだ）は内寄せのまま
        脇線を垂直に保ち、広がりは袖付けより下で滑らかに付ける。
        脇線全体を斜めにすると、付けた袖が広がりの角度（約10°）だけ
        上を向いてしまうため（2026-12-09 ユーザー指摘）。 */
     const sideXat = (y) => {
       const ay = Math.abs(y);
-      if (ay <= AH) return 0;
+      if (ay <= AH) return -insetK;
       const t = (ay - AH) / (L - AH);
-      return flareK * t * t * (3 - 2 * t); // 滑らかに広がる（付け根は垂直のまま）
+      return -insetK + (insetK + flareK) * t * t * (3 - 2 * t); // 滑らかに広がる（付け根は垂直のまま）
     };
     const sideCurvePts = (sign) => { // 袖付けの下端→裾の角の脇線（前・後共通の曲線）
-      const out = [];
-      for (let k = 0; k <= 4; k++) { const y = AH + ((L - AH) * k) / 4; out.push({ x: Wb + sideXat(y), y: sign * y }); }
-      return out;
+      // 両端では細かく刻む（曲線の接線が垂直に戻る端で、粗いと裾の角の
+      // 裁ち切り線が外へ飛び出すため）
+      const ts = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.97, 1];
+      return ts.map((t) => { const y = AH + (L - AH) * t; return { x: Wb + sideXat(y), y: sign * y }; });
     };
     if (sw < 2) warnings.push("袖の長さが短く、袖口がほとんど取れません。袖の長さを長くしてください。");
     if (2 * sd < Ae) warnings.push("袂の筒（袖丈×2）が腕回りより細くなります。袖丈（袂）を長くすると腕が通ります。");
     const Wf = Wb * 0.80; // 前身頃の幅（打ち合わせの深さを含む。重なりを多めに取る）
-    const diagY = clamp(L * 0.35, 1.5, L - 1); // 打ち合わせの線が内側の端に届く高さ（ぬいは胴が短いので、人間より上の位置で終わらせる）
+    const diagY = clamp(L * 0.5, 1.5, L - 1); // 打ち合わせの線が前あきの端に届く高さ＝着丈の半分（2026-12-09 ユーザー希望で0.35から下げた）
     const okumiW = clamp(Be * 0.15, 2, Wf - 2); // おくみの幅
     const okumiX = Wf - okumiW; // おくみ線の位置（仕上がり）
     /* つまみ（疑似縫い目）: おくみは布一体のまま、5mmつまんで縫って
@@ -452,7 +454,13 @@ function computePattern(input = {}) {
     const halfArc = halfArcOf(aK); // 後ろ首ぐりの弧の右半分（中心→首元のはし）
     const backArcLen = 2 * polyLen(halfArc); // 後ろ首ぐり全体の長さ（≒首回り（ゆとり後）の半分）
     const NPb = { x: cx + aK, y: 0 }; // 首元のはし（身頃座標）
-    const foldLen = Wb - NPb.x; // 肩の折りの長さ（首元のはし〜脇の角）
+    /* 肩の折りが長くならないよう、脇の角を内側に寄せる（2026-12-09
+       ユーザー指摘「まだ肩がながすぎる」）。首ぐりの弧と打ち合わせの
+       形はそのままに、寄せた分は袖付けより下の脇線の広がりで戻す。 */
+    const foldTarget = clamp(L * 0.2, 0.8, 1.6); // 肩の折りの長さの目安
+    insetK = Math.max(0, Wb - NPb.x - foldTarget);
+    const SCx = Wb - insetK; // 脇の角の位置（肩の折りの外側の端）
+    const foldLen = SCx - NPb.x; // 肩の折りの長さ（首元のはし〜脇の角）
     /* 前の斜め線（仕上がり・前身頃ローカル座標）: 肩点で衿の付け線が
        折り返すような鋭角にならないよう、後ろ弧の接線の傾き（θ）と
        合わせて約100°開く急な角度（β）で出発し、DP へ直線方向に
@@ -495,7 +503,7 @@ function computePattern(input = {}) {
     const CORNERf = { x: Wf + TUCK, y: L }; // 前身頃の裾の内側の角（つまみ分を足した後）
     /* 身頃: 後ろ半分（下）＋前身頃（上）を肩の折りで繋いだ1枚。
        前身頃ローカル座標 (fx, fy) は身頃座標 (Wb − fx, −fy) に置く。 */
-    const Mf = (p) => ({ x: Wb - p.x, y: -p.y });
+    const Mf = (p) => ({ x: SCx - p.x, y: -p.y });
     const neckRaw = [...halfArc, ...diagFlat.slice(1).map(Mf)];
     /* 肩点 NP の角は小さな丸みでつなぐ。角をそのまま残すと、縫い代の
        裁ち切り線が角の内側で折れ返ってしまうため。衿は丸めた後の
@@ -512,24 +520,24 @@ function computePattern(input = {}) {
     neckPath.forEach((p, i) => seg.push({ p, a: i === neckPath.length - 1 ? hemAllow : sa })); // 最後の点の先は前あきの縦の縁
     seg.push({ p: Mf(CORNERf), a: hemAllow }); // 前の裾
     for (const p of sideCurvePts(-1).reverse()) seg.push({ p, a: sa }); // 前の脇線（裾の角→袖付けの下端）
-    seg.push({ p: { x: Wb, y: 0 }, a: sa }); // 脇の角 → 後ろの脇線
+    seg.push({ p: { x: SCx, y: 0 }, a: sa }); // 脇の角 → 後ろの脇線
     sideCurvePts(1).forEach((p, i, arr) => seg.push({ p, a: i === arr.length - 1 ? hemAllow : sa })); // 後ろの脇線（袖付けの下端→裾の角、最後の点の先は裾）
     seg.push({ p: { x: cx, y: L }, a: sa }); // 背中心の縫い目
     const bodyPts = seg.map((s) => s.p);
     const bodyAllow = seg.map((s) => s.a);
     const bodySeams = [
       seam("neck", neckPath),
-      seam("attach", [{ x: Wb + sideXat(AH), y: -AH }, { x: Wb, y: 0 }, { x: Wb + sideXat(AH), y: AH }]),
+      seam("attach", [{ x: Wb + sideXat(AH), y: -AH }, { x: SCx, y: 0 }, { x: Wb + sideXat(AH), y: AH }]),
       seam("side", sideCurvePts(-1)),
       seam("side", sideCurvePts(1)),
       seam("back", [{ x: cx, y: arcDepthK }, { x: cx, y: L }]),
     ];
     const bodyGuides = [
-      { x1: NPb.x, y1: 0, x2: Wb, y2: 0 }, // 肩の折り線
-      ...[0, HALF_TUCK, TUCK].map((d) => { const gx = Wb - (okumiX + d); return { x1: gx, y1: -yA, x2: gx, y2: -L }; }), // おくみのつまみ位置（真ん中が山）
+      { x1: NPb.x, y1: 0, x2: SCx, y2: 0 }, // 肩の折り線
+      ...[0, HALF_TUCK, TUCK].map((d) => { const gx = SCx - (okumiX + d); return { x1: gx, y1: -yA, x2: gx, y2: -L }; }), // おくみのつまみ位置（真ん中が山）
     ];
     const bodyNotches = [Mf(tapePt), { x: Wb + sideXat(AH), y: -AH }, { x: Wb + sideXat(AH), y: AH }];
-    const bodyGrain = { grainX: Wb - 0.8, grainY0: -L * 0.55, grainY1: L * 0.55, labelY: L - 0.8 };
+    const bodyGrain = { grainX: SCx - 0.8, grainY0: -L * 0.55, grainY1: L * 0.55, labelY: L - 0.8 };
     pieces.push({
       id: "kbody", name: "身頃（右・着物）", count: "1枚",
       pts: bodyPts, edgeAllow: bodyAllow, fill: "#ffffff", ...bodyGrain,
@@ -596,7 +604,7 @@ function computePattern(input = {}) {
       guides: [{ x1: 0, y1: cwK, x2: Lh, y2: cwK }], // 太さ方向の折り線
       fold: { from: { x: 0, y: 0 }, to: { x: 0, y: 2 * cwK } }, // 後ろ中心が輪
     });
-    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: foldLen, neckArc: backArcLen, diagLen, flare: flareK };
+    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: foldLen, neckArc: backArcLen, diagLen, flare: flareK, inset: insetK };
   }
 
   /* --- ワンピース（スカートを付ける場合） ---

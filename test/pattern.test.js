@@ -509,7 +509,12 @@ test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に
   const Wf = r.Wb * 0.80;
   const bXs = body.pts.map((p) => p.x), bYs = body.pts.map((p) => p.y);
   assert.ok(Math.abs(Math.max(...bYs) - Math.min(...bYs) - 20) < 1e-9, "身頃の高さは着丈×2（前後一体）");
-  assert.ok(Math.abs(Math.max(...bXs) - Math.min(...bXs) - (Wf + 1 + r.kimono.flare)) < 1e-9, "身頃の幅は前身頃幅＋おくみのつまみ分＋末広がり");
+  assert.ok(Math.abs(Math.max(...bXs) - Math.min(...bXs) - (Wf + 1 + r.kimono.flare + r.kimono.inset)) < 1e-9, "身頃の幅は前身頃幅＋おくみのつまみ分＋末広がり＋脇の内寄せ");
+  // 肩の折りは目安（着丈×0.2、0.8〜1.6cm）まで短くする。首ぐりの弧は目標どおりのまま
+  assert.ok(r.kimono.shoulder <= 1.6 + 1e-9 && r.kimono.shoulder > 0, `肩の折り ${r.kimono.shoulder} は目安以内`);
+  // 打ち合わせの線が前あきに届く高さは着丈の半分
+  const neckEnd = body.seams.find((s) => s.type === "neck").pts.at(-1);
+  assert.ok(Math.abs(-neckEnd.y - 10 * 0.5) < 1e-9, "斜め線の終わりは着丈の半分の高さ");
   assert.ok(r.kimono.flare > 0, "末広がりの広がり量がある");
   // おくみのガイド3本は縦で、上端がそろう（折り線のガイドと合わせて4本）
   assert.equal((body.guides || []).length, 4, "肩の折り線1本＋おくみのガイド3本");
