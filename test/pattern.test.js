@@ -470,12 +470,13 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   const sleeve = r.pieces.find((p) => p.id === "ksleeve");
   const kc = r.pieces.find((p) => p.id === "kcollar");
   // 衿は「つまんだ後」の長さで作る: 仕上がりの斜め（つまみ分を足す前の DP まで）と
-  // 仕上がりの後ろ弧（広げる前の首ぐり弧）から期待値を組み立てる
-  const base = computePattern({});
-  const Wf = r.Wb * 0.72, neckX = r.Wb / 2 - r.neckW / 2;
+  // 仕上がりの後ろ弧（着物専用の浅い弧。広げた後の弧からつまみ分1cmを引いたもの）
+  // から期待値を組み立てる
+  const Wf = r.Wb * 0.72, neckX = 0.5; // 肩幅 ≒ 5mm
   const finDiag = Math.hypot(Wf - neckX, 10 * 0.55);
+  const backNeckFin = polyLen(back.seams.find((s) => s.type === "neck").pts) - 1; // 広げた弧 − つまみの開き1cm
   const colEdge = polyLen(kc.seams.find((s) => s.type === "neck").pts);
-  assert.ok(Math.abs(colEdge - (2 * finDiag + base.lengths.neckArc + 2)) < 0.1, `衿の長さ ${colEdge} = つまんだ後の斜め×2＋後ろ弧＋端の余裕2cm ${2 * finDiag + base.lengths.neckArc + 2}`);
+  assert.ok(Math.abs(colEdge - (2 * finDiag + backNeckFin + 2)) < 0.1, `衿の長さ ${colEdge} = つまんだ後の斜め×2＋後ろ弧＋端の余裕2cm ${2 * finDiag + backNeckFin + 2}`);
   const backXs = back.pts.map((p) => p.x);
   assert.ok(Math.abs(Math.max(...backXs) - Math.min(...backXs) - (r.Wb + 1)) < 1e-9, "後身頃は背中心のつまみ分で幅+1cm");
   assert.equal((back.guides || []).length, 3, "背中心につまみのガイド3本");
@@ -493,6 +494,7 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   const fSh = polyLen(front.seams.find((s) => s.type === "shoulder").pts);
   const bSh = polyLen(back.seams.filter((s) => s.type === "shoulder")[0].pts);
   assert.ok(Math.abs(fSh - bSh) < 1e-9, "肩線が前後で一致");
+  assert.ok(Math.abs(fSh - 0.5) < 1e-9, "肩幅は約5mm（ぬいは肩がほぼないため）");
   assert.ok(sleeve.fold, "袖に輪（折り）がある");
   assert.ok(r.pieces.every((p) => !p.seams.some((s) => s.type === "raglan")), "ラグラン線はない");
   const direct = computePattern({ garment: "kimono", length: 10, kimonoSleeveLength: 6 });
@@ -506,6 +508,8 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
 });
 
 test("着物の衿の太さは専用入力で調整できる", () => {
+  const thin = computePattern({ garment: "kimono", kimonoCollarWidth: 0.5 });
+  assert.equal(thin.kimono.collarWidth, 0.5, "衿の太さは5mmまで細くできる");
   const r = computePattern({ garment: "kimono", kimonoCollarWidth: 3 });
   const kc = r.pieces.find((p) => p.id === "kcollar");
   const ys = kc.pts.map((p) => p.y);

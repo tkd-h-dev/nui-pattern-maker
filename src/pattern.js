@@ -394,7 +394,15 @@ function computePattern(input = {}) {
     AH = Math.min(AH, L - 1.2);
     if (sw < 2) warnings.push("袖の長さが短く、袖口がほとんど取れません。袖の長さを長くしてください。");
     if (2 * sd < Ae) warnings.push("袂の筒（袖丈×2）が腕回りより細くなります。袖丈（袂）を長くすると腕が通ります。");
-    const neckX = Wb / 2 - neckA; // 脇から首元までの距離（肩線の長さ。前後で一致）
+    // 肩はぬいに合わせて短くする（肩線 ≒ 5mm。ぬいは肩がほぼないため）。
+    // 首元が脇の近くに来るので、後ろの首ぐりはTシャツ用でなく、
+    // 背中の幅いっぱいに広がる浅い弧を着物専用に引く。
+    const shoulderK = Math.min(0.5, Wb / 4); // 着物の肩幅
+    const neckX = shoulderK; // 脇から首元までの距離（肩線の長さ。前後で一致）
+    const arcHalfK = Wb / 2 - shoulderK; // 後ろ首ぐり弧の半幅
+    const arcDepthK = clamp(Wb * 0.06, 0.5, 1.5); // 後ろ首ぐり弧の深さ
+    const neckArcK = cubicBez({ x: cx - arcHalfK, y: 0 }, { x: cx - arcHalfK + kB * arcHalfK, y: arcDepthK * 0.95 }, { x: cx - kB * arcHalfK, y: arcDepthK }, { x: cx, y: arcDepthK }, 16)
+      .concat(cubicBez({ x: cx, y: arcDepthK }, { x: cx + kB * arcHalfK, y: arcDepthK }, { x: cx + arcHalfK - kB * arcHalfK, y: arcDepthK * 0.95 }, { x: cx + arcHalfK, y: 0 }, 16).slice(1));
     const Wf = Wb * 0.72; // 前身頃の幅（打ち合わせの深さを含む）
     const diagY = clamp(L * 0.55, 1.5, L - 1); // 打ち合わせの線が内側の端に届く高さ
     const NP = { x: neckX, y: 0 }, DP = { x: Wf, y: diagY };
@@ -408,7 +416,7 @@ function computePattern(input = {}) {
     // 後身頃: 中心で左右に0.5cmずつ広げて首ぐり弧もろとも1cm分を足す。
     // 肩線・脇線の長さは変わらない（半分ごとに平行移動するため）。
     const arcSpread = [];
-    for (const p of neckArcB) {
+    for (const p of neckArcK) {
       if (p.x < cx - 1e-9) arcSpread.push({ x: p.x - HALF_TUCK, y: p.y });
       else if (p.x > cx + 1e-9) arcSpread.push({ x: p.x + HALF_TUCK, y: p.y });
       else arcSpread.push({ x: p.x - HALF_TUCK, y: p.y }, { x: p.x + HALF_TUCK, y: p.y });
@@ -430,9 +438,9 @@ function computePattern(input = {}) {
         seam("side", [{ x: Wb + HALF_TUCK, y: AH }, { x: Wb + HALF_TUCK, y: L }]),
       ],
       guides: [ // 背中心のつまみ位置（真ん中の線が山、両側が縫う位置の目安）
-        { x1: cx - HALF_TUCK, y1: neckDB, x2: cx - HALF_TUCK, y2: L },
-        { x1: cx, y1: neckDB, x2: cx, y2: L },
-        { x1: cx + HALF_TUCK, y1: neckDB, x2: cx + HALF_TUCK, y2: L },
+        { x1: cx - HALF_TUCK, y1: arcDepthK, x2: cx - HALF_TUCK, y2: L },
+        { x1: cx, y1: arcDepthK, x2: cx, y2: L },
+        { x1: cx + HALF_TUCK, y1: arcDepthK, x2: cx + HALF_TUCK, y2: L },
       ],
       notches: [{ x: -HALF_TUCK, y: AH }, { x: Wb + HALF_TUCK, y: AH }], // 袖付けの下端の目安
     });
@@ -502,9 +510,9 @@ function computePattern(input = {}) {
     // 端を折り返して入れ込むため、両端に1cmずつ余裕を足す。
     const collarEndExtra = 1.0; // 衿の端の余裕（片側）
     const diagLen = Math.hypot(DP.x - NP.x, DP.y - NP.y);
-    const backArcLen = polyLen(neckArcB);
+    const backArcLen = polyLen(neckArcK);
     const Lc = 2 * diagLen + backArcLen + 2 * collarEndExtra;
-    const cwK = Number.isFinite(o.kimonoCollarWidth) ? clamp(o.kimonoCollarWidth, 1.2, 3.5) : clamp(o.collarWidth, 1.2, 3.5); // 衿の太さ（仕上がり幅）
+    const cwK = Number.isFinite(o.kimonoCollarWidth) ? clamp(o.kimonoCollarWidth, 0.5, 3.5) : clamp(o.collarWidth, 0.5, 3.5); // 衿の太さ（仕上がり幅）
     pieces.push({
       id: "kcollar", name: "衿（着物）", count: "1枚",
       pts: [{ x: 0, y: 0 }, { x: Lc, y: 0 }, { x: Lc, y: 2 * cwK }, { x: 0, y: 2 * cwK }],
@@ -517,7 +525,7 @@ function computePattern(input = {}) {
       guides: [{ x1: 0, y1: cwK, x2: Lc, y2: cwK }], // 折り線
       notches: [{ x: collarEndExtra + diagLen + backArcLen / 2, y: 0 }], // 後ろ中心の目安
     });
-    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AH, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow };
+    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AH, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: shoulderK };
   }
 
   /* --- ワンピース（スカートを付ける場合） ---
