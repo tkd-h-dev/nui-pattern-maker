@@ -476,7 +476,9 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   const finDiag = Math.hypot(Wf - neckX, 10 * 0.35);
   const backNeckFin = polyLen(back.seams.find((s) => s.type === "neck").pts) - 1; // 広げた弧 − つまみの開き1cm
   const colEdge = polyLen(kc.seams.find((s) => s.type === "neck").pts);
-  assert.ok(Math.abs(colEdge - (2 * finDiag + backNeckFin + 2)) < 0.1, `衿の長さ ${colEdge} = つまんだ後の斜め×2＋後ろ弧＋端の余裕2cm ${2 * finDiag + backNeckFin + 2}`);
+  assert.ok(Math.abs(colEdge * 2 - (2 * finDiag + backNeckFin + 2)) < 0.1, `衿は半分・輪の型紙で、付け線×2 ${colEdge * 2} = つまんだ後の斜め×2＋後ろ弧＋端の余裕2cm ${2 * finDiag + backNeckFin + 2}`);
+  assert.ok(kc.fold, "衿に輪（折り）のマークがある");
+  assert.ok(Math.abs(Math.min(...kc.cutPts.map((p) => p.x))) < 1e-6, "輪の辺に縫い代は付かない（裁ち切り線が輪の上に乗る）");
   const backXs = back.pts.map((p) => p.x);
   assert.ok(Math.abs(Math.max(...backXs) - Math.min(...backXs) - (r.Wb + 1 + 2 * r.kimono.flare)) < 1e-9, "後身頃は背中心のつまみ分で幅+1cm、裾は末広がりで両側に広がる");
   assert.ok(r.kimono.flare > 0, "末広がりの広がり量がある");

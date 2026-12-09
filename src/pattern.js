@@ -548,17 +548,23 @@ function computePattern(input = {}) {
     const backArcLen = polyLen(neckArcK);
     const Lc = 2 * diagLen + backArcLen + 2 * collarEndExtra;
     const cwK = Number.isFinite(o.kimonoCollarWidth) ? clamp(o.kimonoCollarWidth, 0.5, 3.5) : clamp(o.collarWidth, 0.5, 3.5); // 衿の太さ（仕上がり幅）
+    // 衿の帯は左右対称なので、型紙は半分だけにして真ん中（後ろ中心）を
+    // 輪（折り）にする。長い帯のまま出すと印刷が3枚に分かれるため
+    // （2026-12-09 ユーザー希望）。輪の辺に縫い代は付けない。
+    const Lh = Lc / 2; // 半分の長さ（後ろ中心〜端）
+    const collarEdgeAllow = [sa, sa, sa, 0]; // 最後の辺が輪
     pieces.push({
-      id: "kcollar", name: "衿（着物）", count: "1枚",
-      pts: [{ x: 0, y: 0 }, { x: Lc, y: 0 }, { x: Lc, y: 2 * cwK }, { x: 0, y: 2 * cwK }],
+      id: "kcollar", name: "衿（着物）", count: "半分・輪で1枚",
+      pts: [{ x: 0, y: 0 }, { x: Lh, y: 0 }, { x: Lh, y: 2 * cwK }, { x: 0, y: 2 * cwK }],
+      edgeAllow: collarEdgeAllow,
       fill: "#ffffff",
-      grainX: Lc / 2, grainY0: cwK - 0.5, grainY1: cwK + 0.5, labelY: 2 * cwK - 0.5,
+      grainX: Lh / 2, grainY0: cwK - 0.5, grainY1: cwK + 0.5, labelY: 2 * cwK - 0.5,
       seams: [
-        seam("neck", [{ x: 0, y: 0 }, { x: Lc, y: 0 }]),
-        seam("neck", [{ x: Lc, y: 2 * cwK }, { x: 0, y: 2 * cwK }]),
+        seam("neck", [{ x: 0, y: 0 }, { x: Lh, y: 0 }]),
+        seam("neck", [{ x: Lh, y: 2 * cwK }, { x: 0, y: 2 * cwK }]),
       ],
-      guides: [{ x1: 0, y1: cwK, x2: Lc, y2: cwK }], // 折り線
-      notches: [{ x: collarEndExtra + diagLen + backArcLen / 2, y: 0 }], // 後ろ中心の目安
+      guides: [{ x1: 0, y1: cwK, x2: Lh, y2: cwK }], // 太さ方向の折り線
+      fold: { from: { x: 0, y: 0 }, to: { x: 0, y: 2 * cwK } }, // 後ろ中心が輪
     });
     kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: shoulderK, flare: flareK };
   }
