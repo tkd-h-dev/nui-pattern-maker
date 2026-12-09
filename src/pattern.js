@@ -394,10 +394,11 @@ function computePattern(input = {}) {
     AH = Math.min(AH, L - 1.2);
     if (sw < 2) warnings.push("袖の長さが短く、袖口がほとんど取れません。袖の長さを長くしてください。");
     if (2 * sd < Ae) warnings.push("袂の筒（袖丈×2）が腕回りより細くなります。袖丈（袂）を長くすると腕が通ります。");
-    // 肩はぬいに合わせて短くする（肩線 ≒ 5mm。ぬいは肩がほぼないため）。
+    // 肩はぬいに合わせて短くする（肩線 ≒ 1cm。ぬいは肩がほぼないため。
+    // 当初5mmにしたが、縫いにくいので1cmに落ち着いた（2026-12-09））。
     // 首元が脇の近くに来るので、後ろの首ぐりはTシャツ用でなく、
     // 背中の幅いっぱいに広がる浅い弧を着物専用に引く。
-    const shoulderK = Math.min(0.5, Wb / 4); // 着物の肩幅
+    const shoulderK = Math.min(1.0, Wb / 4); // 着物の肩幅
     const neckX = shoulderK; // 脇から首元までの距離（肩線の長さ。前後で一致）
     const arcHalfK = Wb / 2 - shoulderK; // 後ろ首ぐり弧の半幅
     const arcDepthK = clamp(Wb * 0.06, 0.5, 1.5); // 後ろ首ぐり弧の深さ

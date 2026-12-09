@@ -472,7 +472,7 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   // 衿は「つまんだ後」の長さで作る: 仕上がりの斜め（つまみ分を足す前の DP まで）と
   // 仕上がりの後ろ弧（着物専用の浅い弧。広げた後の弧からつまみ分1cmを引いたもの）
   // から期待値を組み立てる
-  const Wf = r.Wb * 0.72, neckX = 0.5; // 肩幅 ≒ 5mm
+  const Wf = r.Wb * 0.72, neckX = 1.0; // 肩幅 ≒ 1cm
   const finDiag = Math.hypot(Wf - neckX, 10 * 0.55);
   const backNeckFin = polyLen(back.seams.find((s) => s.type === "neck").pts) - 1; // 広げた弧 − つまみの開き1cm
   const colEdge = polyLen(kc.seams.find((s) => s.type === "neck").pts);
@@ -494,7 +494,7 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   const fSh = polyLen(front.seams.find((s) => s.type === "shoulder").pts);
   const bSh = polyLen(back.seams.filter((s) => s.type === "shoulder")[0].pts);
   assert.ok(Math.abs(fSh - bSh) < 1e-9, "肩線が前後で一致");
-  assert.ok(Math.abs(fSh - 0.5) < 1e-9, "肩幅は約5mm（ぬいは肩がほぼないため）");
+  assert.ok(Math.abs(fSh - 1.0) < 1e-9, "肩幅は約1cm（ぬいは肩がほぼないが、5mmでは縫いにくいため）");
   assert.ok(sleeve.fold, "袖に輪（折り）がある");
   assert.ok(r.pieces.every((p) => !p.seams.some((s) => s.type === "raglan")), "ラグラン線はない");
   const direct = computePattern({ garment: "kimono", length: 10, kimonoSleeveLength: 6 });
