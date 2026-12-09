@@ -580,8 +580,20 @@ function computePattern(input = {}) {
       seam("side", sideCurvePts(1)),
       seam("back", [{ x: cx, y: arcDepthK }, { x: cx, y: L }]),
     ];
+    /* 肩ダーツ（2026-12-09 ユーザー提案）: 型紙はこれ以上狭くできないので、
+       肩の折り線の全長を底辺にして、前後にダーツを取って縫うときに
+       肩の幅とふくらみを取る。型紙の寸法・縫い目の長さは変えない。 */
+    const dartDepth = clamp(foldLen * 2.2, 1.0, 2.5);
+    const dartMidX = (NPb.x + SCx) / 2;
     const bodyGuides = [
       { x1: NPb.x, y1: 0, x2: SCx, y2: 0 }, // 肩の折り線
+      // 肩ダーツ（前後）: 脚2本＋中心線
+      { x1: NPb.x, y1: 0, x2: dartMidX, y2: -dartDepth },
+      { x1: SCx, y1: 0, x2: dartMidX, y2: -dartDepth },
+      { x1: dartMidX, y1: 0, x2: dartMidX, y2: -dartDepth },
+      { x1: NPb.x, y1: 0, x2: dartMidX, y2: dartDepth },
+      { x1: SCx, y1: 0, x2: dartMidX, y2: dartDepth },
+      { x1: dartMidX, y1: 0, x2: dartMidX, y2: dartDepth },
       ...[0, HALF_TUCK, TUCK].map((d) => { const gx = SCx - (okumiX + d); return { x1: gx, y1: -yA, x2: gx, y2: -L }; }), // おくみのつまみ位置（真ん中が山）
     ];
     const bodyNotches = [Mf(tapePt), { x: Wb + sideXat(AH), y: -AH }, { x: Wb + sideXat(AH), y: AH }];
@@ -653,7 +665,7 @@ function computePattern(input = {}) {
       guides: [{ x1: 0, y1: cwK, x2: Lh, y2: cwK }], // 太さ方向の折り線
       fold: { from: { x: 0, y: 0 }, to: { x: 0, y: 2 * cwK } }, // 後ろ中心が輪
     });
-    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: foldLen, neckArc: backArcLen, diagLen, flare: flareK, inset: insetK, bow: bowK };
+    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: foldLen, neckArc: backArcLen, diagLen, flare: flareK, inset: insetK, bow: bowK, dartDepth };
   }
 
   /* --- ワンピース（スカートを付ける場合） ---
