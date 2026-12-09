@@ -114,6 +114,17 @@
     $("fldSleeveDrop").style.display = kimono ? "" : "none";
     $("fldKimonoCollar").style.display = kimono ? "" : "none";
     $("fldKimonoHem").style.display = kimono ? "" : "none";
+    // 着物では効かない入力をグレーにする（首回り・シャツ用の衿の幅・首ぐりの深さ全部と丸み（前だけ）。
+    // 丸み（共通・後ろだけ）は後ろ首ぐりの弧に効くのでグレーにしない）
+    const dimIds = kimono ? ["inNeck", "inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"] : [];
+    for (const id of ["inNeck", "inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"]) {
+      const el = $(id); if (!el) continue;
+      const off = dimIds.includes(id);
+      el.disabled = off;
+      el.classList.toggle("dim", off);
+      const lab = document.querySelector(`label[for="${id}"]`);
+      if (lab) lab.classList.toggle("dim", off);
+    }
     const r = window.NuiPattern.computePattern(readInputs());
     els.preview.innerHTML = fullSvg(r, false);
     els.specs.innerHTML =

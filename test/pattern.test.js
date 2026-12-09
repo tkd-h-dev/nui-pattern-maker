@@ -540,6 +540,19 @@ test("着物: 裾と前あきの縦の縁だけ縫い代を多めにできる（
   assert.ok(!plain.pieces.find((p) => p.id === "kback").altLines, "三つ折り用の追加がないときは併記しない");
 });
 
+test("着物では効かない入力がグレーになる", () => {
+  const app = require("node:fs").readFileSync(__dirname + "/../src/app.js", "utf8");
+  assert.ok(app.includes('["inNeck", "inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"]'), "着物で効かない入力（首回り・衿の幅・深さ・丸み（前））をグレーにする");
+  const html = require("node:fs").readFileSync(__dirname + "/../index.html", "utf8");
+  assert.ok(html.includes(".dim"), "グレー表示のスタイルがある");
+  // 実測でも裏付け: 首回りと深さ調整は着物の形を変えず、ゆとりは変える
+  const sig = (r) => JSON.stringify(r.pieces.map((p) => p.pts));
+  const base = computePattern({ garment: "kimono", length: 10 });
+  assert.equal(sig(computePattern({ garment: "kimono", length: 10, neck: 30 })), sig(base), "首回りは着物に効かない");
+  assert.equal(sig(computePattern({ garment: "kimono", length: 10, neckDepthAdj: 1 })), sig(base), "深さ調整は着物に効かない");
+  assert.notEqual(sig(computePattern({ garment: "kimono", length: 10, easePct: 25 })), sig(base), "ゆとり（身幅）は着物に効く");
+});
+
 test("寸法入力は身体の上からの順（首回り→胴回り→腕回り→着丈→袖丈）", () => {
   const fs = require("fs");
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
