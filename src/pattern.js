@@ -395,11 +395,24 @@ function computePattern(input = {}) {
        前の合わせが引っ張られ、衿元が開いてしまう（2026-12-09 ユーザー指摘）。
        裾側に広がりを持たせるとお腹に沿って合わせが閉じ、衿元が首に沿いやすくなる。 */
     const flareK = clamp(L * 0.18, 0.3, 4); // 裾で片側が広がる量
-    const kFlare = Math.hypot(L, flareK) / L; // 脇線が斜めになる分の長さの倍率
-    const sideXat = (y) => flareK * (y / L); // 高さ y での脇線の外側への寄り
     let AH = clamp(Ae * 0.55, 1.5, Math.max(sd - 0.3, 1.2)); // 袖付けの長さ（脇の上部・縦の距離）
-    AH = Math.min(AH, L - 1.2, (sd - 0.3) / kFlare); // 斜めに測った袖付けが袖の丈に収まるように
-    const AHs = AH * kFlare; // 斜めに測った袖付けの長さ（身頃・袖で一致させる）
+    AH = Math.min(AH, L - 1.2, sd - 0.3); // 袖付けが袖の丈に収まるように
+    const AHs = AH; // 袖付けの長さ（身頃・袖で一致させる）
+    /* 脇線の外側への寄り: 袖付けの範囲（上部AHのあいだ）は0にして
+       脇線を垂直に保ち、広がりは袖付けより下で滑らかに付ける。
+       脇線全体を斜めにすると、付けた袖が広がりの角度（約10°）だけ
+       上を向いてしまうため（2026-12-09 ユーザー指摘）。 */
+    const sideXat = (y) => {
+      const ay = Math.abs(y);
+      if (ay <= AH) return 0;
+      const t = (ay - AH) / (L - AH);
+      return flareK * t * t * (3 - 2 * t); // 滑らかに広がる（付け根は垂直のまま）
+    };
+    const sideCurvePts = (sign) => { // 袖付けの下端→裾の角の脇線（前・後共通の曲線）
+      const out = [];
+      for (let k = 0; k <= 4; k++) { const y = AH + ((L - AH) * k) / 4; out.push({ x: Wb + sideXat(y), y: sign * y }); }
+      return out;
+    };
     if (sw < 2) warnings.push("袖の長さが短く、袖口がほとんど取れません。袖の長さを長くしてください。");
     if (2 * sd < Ae) warnings.push("袂の筒（袖丈×2）が腕回りより細くなります。袖丈（袂）を長くすると腕が通ります。");
     const Wf = Wb * 0.80; // 前身頃の幅（打ち合わせの深さを含む。重なりを多めに取る）
@@ -498,17 +511,17 @@ function computePattern(input = {}) {
     const seg = []; // {p, a}: a はその点から次の点への辺の縫い代
     neckPath.forEach((p, i) => seg.push({ p, a: i === neckPath.length - 1 ? hemAllow : sa })); // 最後の点の先は前あきの縦の縁
     seg.push({ p: Mf(CORNERf), a: hemAllow }); // 前の裾
-    seg.push({ p: { x: Wb + flareK, y: -L }, a: sa }); // 前の脇線
+    for (const p of sideCurvePts(-1).reverse()) seg.push({ p, a: sa }); // 前の脇線（裾の角→袖付けの下端）
     seg.push({ p: { x: Wb, y: 0 }, a: sa }); // 脇の角 → 後ろの脇線
-    seg.push({ p: { x: Wb + flareK, y: L }, a: hemAllow }); // 後ろの裾
+    sideCurvePts(1).forEach((p, i, arr) => seg.push({ p, a: i === arr.length - 1 ? hemAllow : sa })); // 後ろの脇線（袖付けの下端→裾の角、最後の点の先は裾）
     seg.push({ p: { x: cx, y: L }, a: sa }); // 背中心の縫い目
     const bodyPts = seg.map((s) => s.p);
     const bodyAllow = seg.map((s) => s.a);
     const bodySeams = [
       seam("neck", neckPath),
       seam("attach", [{ x: Wb + sideXat(AH), y: -AH }, { x: Wb, y: 0 }, { x: Wb + sideXat(AH), y: AH }]),
-      seam("side", [{ x: Wb + sideXat(AH), y: -AH }, { x: Wb + flareK, y: -L }]),
-      seam("side", [{ x: Wb + sideXat(AH), y: AH }, { x: Wb + flareK, y: L }]),
+      seam("side", sideCurvePts(-1)),
+      seam("side", sideCurvePts(1)),
       seam("back", [{ x: cx, y: arcDepthK }, { x: cx, y: L }]),
     ];
     const bodyGuides = [

@@ -523,6 +523,12 @@ test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に
   const sA = polyLen(sleeve.seams.find((s) => s.type === "attach").pts);
   const bA = polyLen(body.seams.find((s) => s.type === "attach").pts);
   assert.ok(Math.abs(sA - bA) < 0.05, `袖付け: 袖側 ${sA} = 身頃側 ${bA}`);
+  // 袖付けの範囲は脇線が垂直（末広がりの斜めにすると付けた袖が上を向くため）。
+  // 広がりは袖付けより下の脇線だけで付け、裾では片側ぶん広がっている
+  const attachPts = body.seams.find((s) => s.type === "attach").pts;
+  assert.ok(attachPts.every((p) => Math.abs(p.x - attachPts[0].x) < 1e-9), "袖付けの線は垂直");
+  const sideF = body.seams.filter((s) => s.type === "side")[0];
+  assert.ok(Math.abs(Math.max(...sideF.pts.map((p) => p.x)) - (r.Wb + r.kimono.flare)) < 1e-9, "裾では末広がりの広がりに達する");
   // 脇線は前後で一致（同じ身頃の上下）
   const sides = body.seams.filter((s) => s.type === "side");
   assert.ok(Math.abs(polyLen(sides[0].pts) - polyLen(sides[1].pts)) < 1e-9, "脇線が前後で一致");
