@@ -27,16 +27,24 @@
    */
   function packPieces(pieces, areaW = PAGE_W_CM, areaH = AREA_H_CM, gap = 0.6) {
     const fits = [], big = [];
-    for (const p of pieces) ((p.bb.w <= areaW && p.bb.h <= areaH) ? fits : big).push(p);
-    const sorted = [...fits].sort((a, b) => b.bb.h - a.bb.h);
+    for (const p of pieces) {
+      if (p.bb.w <= areaW && p.bb.h <= areaH) fits.push({ p, rot: false });
+      // そのままでは入らないが90°回転すれば入るパーツは、回転して入れる
+      // （着物の衿のような細長いパーツを、A4の縦方向に平行に置くため）
+      else if (p.bb.h <= areaW && p.bb.w <= areaH) fits.push({ p, rot: true });
+      else big.push(p);
+    }
+    const dims = (f) => f.rot ? { w: f.p.bb.h, h: f.p.bb.w } : { w: f.p.bb.w, h: f.p.bb.h };
+    const sorted = [...fits].sort((a, b) => dims(b).h - dims(a).h);
     const pages = [];
     let page = [], x = 0, y = 0, shelfH = 0;
-    for (const p of sorted) {
-      if (x > 0 && x + p.bb.w > areaW + 1e-9) { y += shelfH + gap; x = 0; shelfH = 0; }
-      if (y + p.bb.h > areaH + 1e-9) { pages.push(page); page = []; x = 0; y = 0; shelfH = 0; }
-      page.push({ p, x, y });
-      x += p.bb.w + gap;
-      shelfH = Math.max(shelfH, p.bb.h);
+    for (const f of sorted) {
+      const { w, h } = dims(f);
+      if (x > 0 && x + w > areaW + 1e-9) { y += shelfH + gap; x = 0; shelfH = 0; }
+      if (y + h > areaH + 1e-9) { pages.push(page); page = []; x = 0; y = 0; shelfH = 0; }
+      page.push({ p: f.p, x, y, rot: f.rot });
+      x += w + gap;
+      shelfH = Math.max(shelfH, h);
     }
     if (page.length) pages.push(page);
     return { pages, big };
@@ -106,7 +114,13 @@
     s += `<rect x="0" y="0" width="${PAGE_W_CM}" height="${totalH}" fill="#ffffff"/>`;
     s += `<text x="0.35" y="0.82" font-size="0.58" font-weight="700" fill="#2b2b2b">${esc(label)}</text>`;
     for (const pl of placements) {
-      s += `<g transform="translate(${(pl.x - pl.p.bb.x0).toFixed(2)},${(HEADER_CM + pl.y - pl.p.bb.y0).toFixed(2)})">${pieceGroup(pl.p)}</g>`;
+      if (pl.rot) {
+        // 90°回転して置く: 回転 (x, y) → (y, −x) のあと、回転後の左上が
+        // (pl.x, HEADER_CM + pl.y) に来るよう平行移動する
+        s += `<g transform="translate(${(pl.x - pl.p.bb.y0).toFixed(2)},${(HEADER_CM + pl.y + pl.p.bb.x1).toFixed(2)}) rotate(-90)">${pieceGroup(pl.p)}</g>`;
+      } else {
+        s += `<g transform="translate(${(pl.x - pl.p.bb.x0).toFixed(2)},${(HEADER_CM + pl.y - pl.p.bb.y0).toFixed(2)})">${pieceGroup(pl.p)}</g>`;
+      }
     }
     s += scaleStripSvg(0, HEADER_CM + AREA_H_CM, PAGE_W_CM);
     return s + "</svg>";

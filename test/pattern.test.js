@@ -276,6 +276,20 @@ test("基準サイズではパーツが2ページに詰まる（パーツごと�
   assert.ok(/<rect[^>]*width="5" height="0\.85"/.test(svg), "詰めたページにも5cmチェック");
 });
 
+test("細長いパーツ（着物の衿）は印刷で90°回転してA4の縦に平行に置かれる", () => {
+  const r = computePattern({ garment: "kimono", kimonoCollarWidth: 0.5, kimonoSleeveLength: 4.2, sleeveDrop: 5, kimonoHemAllowance: 1.5 });
+  const { pages, big } = pdf.packPieces(r.pieces);
+  const placed = pages.flat();
+  const collar = placed.find((pl) => pl.p.id === "kcollar");
+  assert.ok(collar, "衿が詰め込みページに入る（タイル分割にならない）");
+  assert.equal(collar.rot, true, "衿は90°回転して置かれる");
+  assert.ok(!big.some((p) => p.id === "kcollar"), "衿はタイル分割行きにならない");
+  assert.ok(collar.x + collar.p.bb.h <= pdf.PAGE_W_CM + 1e-9 && collar.y + collar.p.bb.w <= pdf.AREA_H_CM + 1e-9, "回転後の寸法でページ内に収まる");
+  const page = pages.find((pg) => pg.includes(collar));
+  const svg = pdf.pageSvg(page, () => "<g/>", "型紙");
+  assert.ok(svg.includes("rotate(-90)"), "ページSVGに回転が入る");
+});
+
 test("大きすぎるパーツは詰め込みから外れてタイル分割行きになる", () => {
   const r = computePattern({ chest: 120, length: 40, neck: 60, arm: 30, sleeveLength: 20, easePct: 10 });
   const { big } = pdf.packPieces(r.pieces);
