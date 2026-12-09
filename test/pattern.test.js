@@ -472,7 +472,7 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   // 衿は「つまんだ後」の長さで作る: 仕上がりの斜め（つまみ分を足す前の DP まで）と
   // 仕上がりの後ろ弧（着物専用の浅い弧。広げた後の弧からつまみ分1cmを引いたもの）
   // から期待値を組み立てる
-  const Wf = r.Wb * 0.72, neckX = 1.0; // 肩幅 ≒ 1cm
+  const Wf = r.Wb * 0.72, neckX = r.kimono.shoulder; // 肩幅は後ろ首ぐり ≒ 首回り÷2 で自動調整
   const finDiag = Math.hypot(Wf - neckX, 10 * 0.55);
   const backNeckFin = polyLen(back.seams.find((s) => s.type === "neck").pts) - 1; // 広げた弧 − つまみの開き1cm
   const colEdge = polyLen(kc.seams.find((s) => s.type === "neck").pts);
@@ -494,7 +494,8 @@ test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () 
   const fSh = polyLen(front.seams.find((s) => s.type === "shoulder").pts);
   const bSh = polyLen(back.seams.filter((s) => s.type === "shoulder")[0].pts);
   assert.ok(Math.abs(fSh - bSh) < 1e-9, "肩線が前後で一致");
-  assert.ok(Math.abs(fSh - 1.0) < 1e-9, "肩幅は約1cm（ぬいは肩がほぼないが、5mmでは縫いにくいため）");
+  assert.ok(Math.abs(fSh - r.kimono.shoulder) < 1e-9, "肩幅は自動調整の値と一致");
+  assert.ok(Math.abs(backNeckFin - r.Ne / 2) < 0.05, `後ろ首ぐりの弧 ${backNeckFin} ≒ 首回り（ゆとり後）の半分 ${r.Ne / 2}`);
   assert.ok(sleeve.fold, "袖に輪（折り）がある");
   assert.ok(r.pieces.every((p) => !p.seams.some((s) => s.type === "raglan")), "ラグラン線はない");
   const direct = computePattern({ garment: "kimono", length: 10, kimonoSleeveLength: 6 });
@@ -542,13 +543,13 @@ test("着物: 裾と前あきの縦の縁だけ縫い代を多めにできる（
 
 test("着物では効かない入力がグレーになる", () => {
   const app = require("node:fs").readFileSync(__dirname + "/../src/app.js", "utf8");
-  assert.ok(app.includes('["inNeck", "inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"]'), "着物で効かない入力（首回り・衿の幅・深さ・丸み（前））をグレーにする");
+  assert.ok(app.includes('["inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"]'), "着物で効かない入力（衿の幅・深さ・丸み（前））をグレーにする");
   const html = require("node:fs").readFileSync(__dirname + "/../index.html", "utf8");
   assert.ok(html.includes(".dim"), "グレー表示のスタイルがある");
-  // 実測でも裏付け: 首回りと深さ調整は着物の形を変えず、ゆとりは変える
+  // 実測でも裏付け: 深さ調整は着物の形を変えず、首回り（肩幅の自動調整）とゆとりは変える
   const sig = (r) => JSON.stringify(r.pieces.map((p) => p.pts));
   const base = computePattern({ garment: "kimono", length: 10 });
-  assert.equal(sig(computePattern({ garment: "kimono", length: 10, neck: 30 })), sig(base), "首回りは着物に効かない");
+  assert.notEqual(sig(computePattern({ garment: "kimono", length: 10, neck: 30 })), sig(base), "首回りは肩幅の自動調整経由で着物に効く");
   assert.equal(sig(computePattern({ garment: "kimono", length: 10, neckDepthAdj: 1 })), sig(base), "深さ調整は着物に効かない");
   assert.notEqual(sig(computePattern({ garment: "kimono", length: 10, easePct: 25 })), sig(base), "ゆとり（身幅）は着物に効く");
 });

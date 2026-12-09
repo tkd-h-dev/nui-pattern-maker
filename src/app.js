@@ -114,10 +114,10 @@
     $("fldSleeveDrop").style.display = kimono ? "" : "none";
     $("fldKimonoCollar").style.display = kimono ? "" : "none";
     $("fldKimonoHem").style.display = kimono ? "" : "none";
-    // 着物では効かない入力をグレーにする（首回り・シャツ用の衿の幅・首ぐりの深さ全部と丸み（前だけ）。
-    // 丸み（共通・後ろだけ）は後ろ首ぐりの弧に効くのでグレーにしない）
-    const dimIds = kimono ? ["inNeck", "inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"] : [];
-    for (const id of ["inNeck", "inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"]) {
+    // 着物では効かない入力をグレーにする（シャツ用の衿の幅・首ぐりの深さ全部と丸み（前だけ）。
+    // 首回りは肩幅の自動調整に、丸み（共通・後ろだけ）は後ろ首ぐりの弧に効くのでグレーにしない）
+    const dimIds = kimono ? ["inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"] : [];
+    for (const id of ["inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"]) {
       const el = $(id); if (!el) continue;
       const off = dimIds.includes(id);
       el.disabled = off;

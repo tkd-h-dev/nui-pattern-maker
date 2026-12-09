@@ -394,16 +394,32 @@ function computePattern(input = {}) {
     AH = Math.min(AH, L - 1.2);
     if (sw < 2) warnings.push("袖の長さが短く、袖口がほとんど取れません。袖の長さを長くしてください。");
     if (2 * sd < Ae) warnings.push("袂の筒（袖丈×2）が腕回りより細くなります。袖丈（袂）を長くすると腕が通ります。");
-    // 肩はぬいに合わせて短くする（肩線 ≒ 1cm。ぬいは肩がほぼないため。
-    // 当初5mmにしたが、縫いにくいので1cmに落ち着いた（2026-12-09））。
-    // 首元が脇の近くに来るので、後ろの首ぐりはTシャツ用でなく、
-    // 背中の幅いっぱいに広がる浅い弧を着物専用に引く。
-    const shoulderK = Math.min(1.0, Wb / 4); // 着物の肩幅
-    const neckX = shoulderK; // 脇から首元までの距離（肩線の長さ。前後で一致）
-    const arcHalfK = Wb / 2 - shoulderK; // 後ろ首ぐり弧の半幅
+    // 肩幅は「後ろ首ぐりの弧の長さ ≒ 首回り（ゆとり後）の半分」になるよう
+    // 自動で決める（ぬいのサイズ・体形に追従させるため。2026-12-09 ユーザー提案。
+    // 固定値だと大きいぬい・小さいぬいで首元の開きが合わなくなる）。
+    // 後ろの首ぐりはTシャツ用でなく、背中に広がる浅い弧を着物専用に引く。
     const arcDepthK = clamp(Wb * 0.06, 0.5, 1.5); // 後ろ首ぐり弧の深さ
-    const neckArcK = cubicBez({ x: cx - arcHalfK, y: 0 }, { x: cx - arcHalfK + kB * arcHalfK, y: arcDepthK * 0.95 }, { x: cx - kB * arcHalfK, y: arcDepthK }, { x: cx, y: arcDepthK }, 16)
-      .concat(cubicBez({ x: cx, y: arcDepthK }, { x: cx + kB * arcHalfK, y: arcDepthK }, { x: cx + arcHalfK - kB * arcHalfK, y: arcDepthK * 0.95 }, { x: cx + arcHalfK, y: 0 }, 16).slice(1));
+    const arcOfK = (s) => { // 肩幅 s のときの後ろ首ぐり弧
+      const a = Wb / 2 - s;
+      return cubicBez({ x: cx - a, y: 0 }, { x: cx - a + kB * a, y: arcDepthK * 0.95 }, { x: cx - kB * a, y: arcDepthK }, { x: cx, y: arcDepthK }, 16)
+        .concat(cubicBez({ x: cx, y: arcDepthK }, { x: cx + kB * a, y: arcDepthK }, { x: cx + a - kB * a, y: arcDepthK * 0.95 }, { x: cx + a, y: 0 }, 16).slice(1));
+    };
+    const neckTargetK = Ne / 2; // 後ろ首ぐりの目標の長さ
+    const sMinK = 0.5, sMaxK = Math.max(sMinK, Wb / 2 - 1.5); // 肩幅の範囲（縫える最小〜弧を残す最大）
+    let shoulderK;
+    if (polyLen(arcOfK(sMinK)) <= neckTargetK) {
+      shoulderK = sMinK;
+      warnings.push("首回りが大きいため、肩幅を最小にしても後ろ首ぐりが首回りの半分より短くなります。");
+    } else if (polyLen(arcOfK(sMaxK)) >= neckTargetK) {
+      shoulderK = sMaxK;
+      warnings.push("首回りが小さいため、肩幅を最大にしても後ろ首ぐりが首回りの半分より長くなります。");
+    } else {
+      let lo = sMinK, hi = sMaxK; // 弧の長さは肩幅が大きいほど短くなる
+      for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (polyLen(arcOfK(mid)) > neckTargetK) lo = mid; else hi = mid; }
+      shoulderK = (lo + hi) / 2;
+    }
+    const neckX = shoulderK; // 脇から首元までの距離（肩線の長さ。前後で一致）
+    const neckArcK = arcOfK(shoulderK);
     const Wf = Wb * 0.72; // 前身頃の幅（打ち合わせの深さを含む）
     const diagY = clamp(L * 0.55, 1.5, L - 1); // 打ち合わせの線が内側の端に届く高さ
     const NP = { x: neckX, y: 0 }, DP = { x: Wf, y: diagY };
