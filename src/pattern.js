@@ -397,20 +397,21 @@ function computePattern(input = {}) {
     const flareK = clamp(L * 0.18, 0.3, 4); // 裾で片側が広がる量
     let AH = clamp(Ae * 0.55, 1.5, Math.max(sd - 0.3, 1.2)); // 袖付けの長さ（脇の上部・縦の距離）
     AH = Math.min(AH, L - 1.2, sd - 0.3); // 袖付けが袖の丈に収まるように
-    const AHs = AH; // 袖付けの長さ（身頃・袖で一致させる）
+    /* 袖付けの線はわずかに斜めにする（肩の折り側が内側、端が外側）。
+       袖の付け線も同じ形（浅いV字）に裁断して合わせるので、付けた袖が
+       斜めのぶん傾くことはない（2026-12-09 ユーザー提案）。 */
+    const bowK = clamp(AH * 0.11, 0.2, 0.8); // 袖付けの端が折り側より外に出る量
+    const AHs = Math.hypot(AH, bowK); // 袖付けの線の半分の長さ（身頃・袖で一致させる）
     let insetK = 0; // 脇の角を内側に寄せる量（肩の折りを短くするため。首ぐりの弧を解いた後に決まる）
-    /* 脇線の外側への寄り: 袖付けの範囲（上部AHのあいだ）は内寄せのまま
-       脇線を垂直に保ち、広がりは袖付けより下で滑らかに付ける。
-       脇線全体を斜めにすると、付けた袖が広がりの角度（約10°）だけ
-       上を向いてしまうため（2026-12-09 ユーザー指摘）。 */
     /* 脇の角を内側に寄せた分（insetK）は、半分を前身頃の幅の広がりで、
        半分を裾の角の内寄せで吸収する（身頃の裾の全幅は寄せる前と
-       同じになる）。脇線の移動量は insetK/2＋flareK に収まる。 */
+       同じになる）。脇線の移動量は insetK/2＋flareK に収まる。
+       袖付けの範囲は、肩の折り側から端へわずかに斜め（bowKぶん外へ）。 */
     const sideXat = (y) => {
       const ay = Math.abs(y);
-      if (ay <= AH) return -insetK;
+      if (ay <= AH) return -insetK + (bowK * ay) / AH;
       const t = (ay - AH) / (L - AH);
-      return -insetK + (insetK / 2 + flareK) * t * t * (3 - 2 * t); // 滑らかに広がる（付け根は垂直のまま）
+      return -insetK + bowK + (insetK / 2 + flareK - bowK) * t * t * (3 - 2 * t);
     };
     const sideCurvePts = (sign) => { // 袖付けの下端→裾の角の脇線（前・後共通）
       /* 袖付けの下端からはまず直線で斜めに張り出し、裾近くで滑らかに
@@ -420,8 +421,8 @@ function computePattern(input = {}) {
       const N = 48, yB = AH + (L - AH) * 0.55, targetX = Wb + sideXat(L);
       const smooth01 = (t) => { const s = clamp(t, 0, 1); return s * s * (3 - 2 * s); };
       const build = (psi) => {
-        const pts = [{ x: SCx, y: AH }];
-        let x = SCx;
+        const pts = [{ x: Wb + sideXat(AH), y: AH }];
+        let x = Wb + sideXat(AH);
         for (let i = 1; i <= N; i++) {
           const y0 = AH + ((L - AH) * (i - 1)) / N, y1 = AH + ((L - AH) * i) / N;
           const th = (yy) => psi * (1 - smooth01((yy - yB) / (L - yB)));
@@ -611,15 +612,16 @@ function computePattern(input = {}) {
     pieces.push({
       id: "ksleeve", name: "袖（着物・袂）", count: "2枚（同じ形）",
       pts: [
-        { x: 0, y: 0 }, { x: sw - rr, y: 0 },
+        { x: bowK, y: 0 }, { x: sw - rr, y: 0 },
         ...arcPts(sw - rr, rr, rr, -Math.PI / 2, 0, 6).slice(1),
         { x: sw, y: 2 * sd - rr },
         ...arcPts(sw - rr, 2 * sd - rr, rr, 0, Math.PI / 2, 6).slice(1),
-        { x: 0, y: 2 * sd },
+        { x: bowK, y: 2 * sd },
+        { x: bowK, y: sd + AH }, { x: 0, y: sd }, { x: bowK, y: sd - AH }, // 付け線は身頃に合わせた浅いV字（内側の縁は端の位置にそろえる）
       ],
       fill: "#ffffff",
       grainX: sw / 2, grainY0: sd * 0.7, grainY1: sd * 1.3, labelY: 2 * sd - 0.8,
-      seams: [seam("attach", [{ x: 0, y: sd - AHs }, { x: 0, y: sd }, { x: 0, y: sd + AHs }])],
+      seams: [seam("attach", [{ x: bowK, y: sd - AH }, { x: 0, y: sd }, { x: bowK, y: sd + AH }])],
       fold: { from: { x: 0, y: sd }, to: { x: sw, y: sd } }, // 袖の上端になる折り
       notches: [{ x: 0, y: sd }, { x: sw, y: sd }],
     });
@@ -651,7 +653,7 @@ function computePattern(input = {}) {
       guides: [{ x1: 0, y1: cwK, x2: Lh, y2: cwK }], // 太さ方向の折り線
       fold: { from: { x: 0, y: 0 }, to: { x: 0, y: 2 * cwK } }, // 後ろ中心が輪
     });
-    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: foldLen, neckArc: backArcLen, diagLen, flare: flareK, inset: insetK };
+    kimonoInfo = { yuki, sleeveLength: sw, sleeveWidth: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: foldLen, neckArc: backArcLen, diagLen, flare: flareK, inset: insetK, bow: bowK };
   }
 
   /* --- ワンピース（スカートを付ける場合） ---

@@ -528,10 +528,14 @@ test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に
   const sA = polyLen(sleeve.seams.find((s) => s.type === "attach").pts);
   const bA = polyLen(body.seams.find((s) => s.type === "attach").pts);
   assert.ok(Math.abs(sA - bA) < 0.05, `袖付け: 袖側 ${sA} = 身頃側 ${bA}`);
-  // 袖付けの範囲は脇線が垂直（末広がりの斜めにすると付けた袖が上を向くため）。
-  // 広がりは袖付けより下の脇線だけで付け、裾では片側ぶん広がっている
+  // 袖付けの線はわずかに斜め（肩の折り側が内側、端が外側の浅いV字）で、
+  // 袖の付け線も同じ形に裁断するので、付けた袖は傾かない
   const attachPts = body.seams.find((s) => s.type === "attach").pts;
-  assert.ok(attachPts.every((p) => Math.abs(p.x - attachPts[0].x) < 1e-9), "袖付けの線は垂直");
+  assert.ok(r.kimono.bow > 0, "袖付けの斜め（bow）が付いている");
+  assert.ok(Math.abs(attachPts[1].x - (attachPts[0].x - r.kimono.bow)) < 1e-9, "袖付けの真ん中（肩の折り側）が端より内側");
+  assert.ok(Math.abs(attachPts[2].x - attachPts[0].x) < 1e-9, "袖付けの両端は同じ位置（前後対称）");
+  const sPts = sleeve.seams.find((s) => s.type === "attach").pts;
+  assert.ok(Math.abs(sPts[0].x - r.kimono.bow) < 1e-9 && Math.abs(sPts[1].x) < 1e-9 && Math.abs(sPts[2].x - r.kimono.bow) < 1e-9, "袖の付け線も同じ浅いV字");
   const sideF = body.seams.filter((s) => s.type === "side")[0];
   assert.ok(Math.abs(Math.max(...sideF.pts.map((p) => p.x)) - (r.Wb + r.kimono.flare - r.kimono.inset / 2)) < 1e-9, "裾の角は末広がりから内寄せの半分を引いた位置");
   // 脇線は前後で一致（同じ身頃の上下）
