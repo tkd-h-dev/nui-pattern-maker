@@ -26,28 +26,38 @@
    * 戻り値: { pages: [[{p, x, y}...]...], big: [p...] }  x,y は型紙エリア内の左上（cm）
    */
   function packPieces(pieces, areaW = PAGE_W_CM, areaH = AREA_H_CM, gap = 0.6) {
-    const fits = [], big = [];
-    for (const p of pieces) {
-      if (p.bb.w <= areaW && p.bb.h <= areaH) fits.push({ p, rot: false });
-      // そのままでは入らないが90°回転すれば入るパーツは、回転して入れる
-      // （着物の衿のような細長いパーツを、A4の縦方向に平行に置くため）
-      else if (p.bb.h <= areaW && p.bb.w <= areaH) fits.push({ p, rot: true });
-      else big.push(p);
-    }
-    const dims = (f) => f.rot ? { w: f.p.bb.h, h: f.p.bb.w } : { w: f.p.bb.w, h: f.p.bb.h };
-    const sorted = [...fits].sort((a, b) => dims(b).h - dims(a).h);
-    const pages = [];
-    let page = [], x = 0, y = 0, shelfH = 0;
-    for (const f of sorted) {
-      const { w, h } = dims(f);
-      if (x > 0 && x + w > areaW + 1e-9) { y += shelfH + gap; x = 0; shelfH = 0; }
-      if (y + h > areaH + 1e-9) { pages.push(page); page = []; x = 0; y = 0; shelfH = 0; }
-      page.push({ p: f.p, x, y, rot: f.rot });
-      x += w + gap;
-      shelfH = Math.max(shelfH, h);
-    }
-    if (page.length) pages.push(page);
-    return { pages, big };
+    const packWith = (rotateLong) => {
+      const fits = [], big = [];
+      for (const p of pieces) {
+        const unrot = p.bb.w <= areaW && p.bb.h <= areaH;
+        const rot = p.bb.h <= areaW && p.bb.w <= areaH;
+        // rotateLong のときは全パーツを90°回転して詰めてみる（細長いパーツの
+        // 長い辺がA4の縦方向に平行になる。2026-12-09 ユーザー希望）
+        if (rotateLong && rot) fits.push({ p, rot: true });
+        else if (unrot) fits.push({ p, rot: false });
+        // そのままでは入らないが90°回転すれば入るパーツは、回転して入れる
+        else if (rot) fits.push({ p, rot: true });
+        else big.push(p);
+      }
+      const dims = (f) => f.rot ? { w: f.p.bb.h, h: f.p.bb.w } : { w: f.p.bb.w, h: f.p.bb.h };
+      const sorted = [...fits].sort((a, b) => dims(b).h - dims(a).h);
+      const pages = [];
+      let page = [], x = 0, y = 0, shelfH = 0;
+      for (const f of sorted) {
+        const { w, h } = dims(f);
+        if (x > 0 && x + w > areaW + 1e-9) { y += shelfH + gap; x = 0; shelfH = 0; }
+        if (y + h > areaH + 1e-9) { pages.push(page); page = []; x = 0; y = 0; shelfH = 0; }
+        page.push({ p: f.p, x, y, rot: f.rot });
+        x += w + gap;
+        shelfH = Math.max(shelfH, h);
+      }
+      if (page.length) pages.push(page);
+      return { pages, big };
+    };
+    const a = packWith(false);
+    const b = packWith(true);
+    // ページ数が少ない方を採用する（同数なら従来どおり横置き優先）
+    return b.pages.length < a.pages.length ? b : a;
   }
 
   function svgToPng(svgStr, wMm, hMm) {

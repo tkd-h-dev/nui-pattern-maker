@@ -476,58 +476,63 @@ test("衿オプション: 丸衿とレギュラーカラー（付け線が衿ぐ
   assert.ok(html.includes('data-collar="round"') && html.includes('data-collar="regular"') && html.includes('id="inCollarW"'), "画面に衿ボタンと衿幅入力がある");
 });
 
-test("着物: 前で重ねる構成で、衿と袖付けの長さが合う", () => {
+test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に沿い、衿と袖付けの長さが合う", () => {
   const r = computePattern({ garment: "kimono", length: 10 });
-  assert.equal(r.pieces.length, 5, "後身頃・前身頃×2・袖・衿（袖は1型紙で2枚）");
-  const front = r.pieces.find((p) => p.name.includes("前身頃（右"));
-  const back = r.pieces.find((p) => p.id === "kback");
+  assert.equal(r.pieces.length, 4, "身頃（右・左）・袖・衿（袖は1型紙で2枚）");
+  const body = r.pieces.find((p) => p.name.includes("身頃（右"));
+  const bodyL = r.pieces.find((p) => p.name.includes("身頃（左"));
   const sleeve = r.pieces.find((p) => p.id === "ksleeve");
   const kc = r.pieces.find((p) => p.id === "kcollar");
-  // 衿は「つまんだ後」の長さで作る: 仕上がりの斜め（つまみ分を足す前の DP まで）と
-  // 仕上がりの後ろ弧（着物専用の浅い弧。広げた後の弧からつまみ分1cmを引いたもの）
-  // から期待値を組み立てる
-  const Wf = r.Wb * 0.80, neckX = r.kimono.shoulder; // 肩幅は後ろ首ぐり ≒ 首回り÷2 で自動調整（上限1cm）
-  const finDiag = Math.hypot(Wf - neckX, 10 * 0.35);
-  const backNeckFin = polyLen(back.seams.find((s) => s.type === "neck").pts) - 1; // 広げた弧 − つまみの開き1cm
+  // 後ろ首ぐりの弧は首回り（ゆとり後）の半分にぴったり沿う（肩で折るので位置の制約がない）
+  assert.ok(Math.abs(r.kimono.neckArc - r.Ne / 2) < 0.05, `後ろ首ぐり ${r.kimono.neckArc} ≒ 首回りの半分 ${r.Ne / 2}`);
+  const neck = body.seams.find((s) => s.type === "neck");
+  let iNP0 = 0;
+  neck.pts.forEach((p, i) => { if (p.x > neck.pts[iNP0].x) iNP0 = i; });
+  assert.ok(Math.abs(polyLen(neck.pts.slice(0, iNP0 + 1)) - r.kimono.neckArc / 2) < 0.2, "身頃の首ぐり線のうち後ろ弧の部分が、肩点の丸み分を除いて後ろ弧の半分と一致");
+  // 衿は「つまんだ後」の長さで作る: 仕上がりの斜め×2＋後ろ弧＋端の余裕2cm
+  // （肩点の丸みで付け線が片側約0.5cmずつ短くなる分は誤差として見る）
   const colEdge = polyLen(kc.seams.find((s) => s.type === "neck").pts);
-  assert.ok(Math.abs(colEdge * 2 - (2 * finDiag + backNeckFin + 2)) < 0.1, `衿は半分・輪の型紙で、付け線×2 ${colEdge * 2} = つまんだ後の斜め×2＋後ろ弧＋端の余裕2cm ${2 * finDiag + backNeckFin + 2}`);
+  assert.ok(Math.abs(colEdge * 2 - (2 * r.kimono.diagLen + r.kimono.neckArc + 2)) < 1.1, `衿は半分・輪の型紙で、付け線×2 ${colEdge * 2} ≒ 斜め×2＋後ろ弧＋端の余裕2cm`);
   assert.ok(kc.fold, "衿に輪（折り）のマークがある");
   assert.ok(Math.abs(Math.min(...kc.cutPts.map((p) => p.x))) < 1e-6, "輪の辺に縫い代は付かない（裁ち切り線が輪の上に乗る）");
-  const backXs = back.pts.map((p) => p.x);
-  assert.ok(Math.abs(Math.max(...backXs) - Math.min(...backXs) - (r.Wb + 1 + 2 * r.kimono.flare)) < 1e-9, "後身頃は背中心のつまみ分で幅+1cm、裾は末広がりで両側に広がる");
+  // 肩線はない（肩で折る）。折り線のガイドが首元のはし〜脇の角にある
+  assert.ok(r.pieces.every((p) => !p.seams.some((s) => s.type === "shoulder")), "肩線はない");
+  assert.ok(body.guides.some((g) => g.y1 === 0 && g.y2 === 0 && g.x2 > g.x1), "肩の折り線のガイドがある");
+  // 肩点で衿の付け線が鋭角に折り返さない（方向変化が鈍角側に収まる）
+  let iNP = 0;
+  neck.pts.forEach((p, i) => { if (p.x > neck.pts[iNP].x) iNP = i; });
+  const pv = neck.pts[iNP - 1], np = neck.pts[iNP], nv = neck.pts[iNP + 1];
+  const v1 = { x: np.x - pv.x, y: np.y - pv.y }, v2 = { x: nv.x - np.x, y: nv.y - np.y };
+  const turn = Math.acos(Math.min(1, Math.max(-1, (v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y))))) * 180 / Math.PI;
+  assert.ok(turn < 95, `肩点での付け線の方向変化 ${turn}° が95°未満（旧分離型は約149°）`);
+  // 身頃は前後一体: 高さ＝着丈×2、幅＝前身頃幅＋つまみ分＋末広がり
+  const Wf = r.Wb * 0.80;
+  const bXs = body.pts.map((p) => p.x), bYs = body.pts.map((p) => p.y);
+  assert.ok(Math.abs(Math.max(...bYs) - Math.min(...bYs) - 20) < 1e-9, "身頃の高さは着丈×2（前後一体）");
+  assert.ok(Math.abs(Math.max(...bXs) - Math.min(...bXs) - (Wf + 1 + r.kimono.flare)) < 1e-9, "身頃の幅は前身頃幅＋おくみのつまみ分＋末広がり");
   assert.ok(r.kimono.flare > 0, "末広がりの広がり量がある");
-  assert.equal((back.guides || []).length, 3, "背中心につまみのガイド3本");
-  assert.equal((front.guides || []).length, 3, "おくみ線につまみのガイド3本");
-  assert.ok(front.guides.every((g) => Math.abs(g.x1 - g.x2) < 1e-9), "おくみ線は裾に対して垂直（縦の線）");
-  const frontXs = front.pts.map((p) => p.x);
-  assert.ok(Math.abs(Math.max(...frontXs) - Math.min(...frontXs) - (Wf + 1 + r.kimono.flare)) < 1e-9, "前身頃はおくみのつまみ分で幅+1cm、裾は末広がりで脇側に広がる");
+  // おくみのガイド3本は縦で、上端がそろう（折り線のガイドと合わせて4本）
+  assert.equal((body.guides || []).length, 4, "肩の折り線1本＋おくみのガイド3本");
+  const okumiGuides = body.guides.filter((g) => !(g.y1 === 0 && g.y2 === 0));
+  assert.ok(okumiGuides.every((g) => Math.abs(g.x1 - g.x2) < 1e-9), "おくみ線は裾に対して垂直（縦の線）");
+  assert.ok(okumiGuides.every((g) => Math.abs(g.y1 - okumiGuides[0].y1) < 1e-9), "おくみガイド3本の上端は段の高さでそろう");
+  // 斜め線のおくみの帯には幅1cmの水平な段がある（つまむと消えて設計どおりの曲線になる）
+  const shelf = neck.pts.findIndex((p, i) => i > 0 && Math.abs(p.y - neck.pts[i - 1].y) < 1e-9 && Math.abs(Math.abs(p.x - neck.pts[i - 1].x) - 1) < 1e-9);
+  assert.ok(shelf > 0, "斜め線に幅1cmの水平な段がある");
+  // 袖付けは身頃（前後をまたぐ1本）と袖で一致
   const sA = polyLen(sleeve.seams.find((s) => s.type === "attach").pts);
-  const fA = polyLen(front.seams.find((s) => s.type === "attach").pts);
-  const bA = polyLen(back.seams.filter((s) => s.type === "attach")[0].pts);
-  assert.ok(Math.abs(sA - (fA + bA)) < 0.05, `袖付け: 袖側 ${sA} = 前 ${fA} ＋後ろ ${bA}`);
-  const fSide = polyLen(front.seams.find((s) => s.type === "side").pts);
-  const bSide = polyLen(back.seams.filter((s) => s.type === "side")[0].pts);
-  assert.ok(Math.abs(fSide - bSide) < 1e-9, "脇線が前後で一致");
-  const fSh = polyLen(front.seams.find((s) => s.type === "shoulder").pts);
-  const bSh = polyLen(back.seams.filter((s) => s.type === "shoulder")[0].pts);
-  assert.ok(Math.abs(fSh - bSh) < 1e-9, "肩線が前後で一致");
-  assert.ok(Math.abs(fSh - r.kimono.shoulder) < 1e-9, "肩幅は自動調整の値と一致");
-  assert.ok(r.kimono.shoulder <= 1.0 + 1e-9, "肩幅は1cm以下（ぬいは肩がほぼないため上限を設ける）");
-  assert.ok(backNeckFin >= r.Ne / 2 - 0.05, "肩幅が上限1cmで頭打ちのとき、後ろ首ぐりの弧は目標（首回りの半分）より長くなる");
-  // 首回りが大きいぬいでは上限に届かず、弧が目標どおりになる
+  const bA = polyLen(body.seams.find((s) => s.type === "attach").pts);
+  assert.ok(Math.abs(sA - bA) < 0.05, `袖付け: 袖側 ${sA} = 身頃側 ${bA}`);
+  // 脇線は前後で一致（同じ身頃の上下）
+  const sides = body.seams.filter((s) => s.type === "side");
+  assert.ok(Math.abs(polyLen(sides[0].pts) - polyLen(sides[1].pts)) < 1e-9, "脇線が前後で一致");
+  // 背中心は左右の縫い合わせで、長さが左右で一致
+  const cR = polyLen(body.seams.find((s) => s.type === "back").pts);
+  const cL = polyLen(bodyL.seams.find((s) => s.type === "back").pts);
+  assert.ok(Math.abs(cR - cL) < 1e-9, "背中心の縫い目が左右で一致");
+  // 首回りが大きいぬいでも後ろ弧は目標どおり
   const bigNeck = computePattern({ garment: "kimono", length: 10, neck: 26 });
-  const bigBack = bigNeck.pieces.find((p) => p.id === "kback");
-  const bigArc = polyLen(bigBack.seams.find((s) => s.type === "neck").pts) - 1;
-  assert.ok(bigNeck.kimono.shoulder < 1.0 && Math.abs(bigArc - bigNeck.Ne / 2) < 0.05, `首回りが大きいと肩幅 ${bigNeck.kimono.shoulder} で後ろ弧 ${bigArc} ≒ 目標 ${bigNeck.Ne / 2}`);
-  // おくみのつまみ: 型紙の斜め線には段があり、つまんだ後は一直線になる
-  const neckPts = front.seams.find((s) => s.type === "neck").pts;
-  assert.equal(neckPts.length, 4, "斜め線は段を含む4点（NP・段の始まり・段の終わり・DP）");
-  assert.ok(Math.abs(neckPts[1].y - neckPts[2].y) < 1e-9 && Math.abs(neckPts[2].x - neckPts[1].x - 1) < 1e-9, "段は幅1cmの水平");
-  const okumiX = Wf - r.kimono.okumiWidth;
-  const finPts = neckPts.filter((p) => p.x <= okumiX + 1e-9).concat(neckPts.filter((p) => p.x >= okumiX + 1 - 1e-9).map((p) => ({ x: p.x - 1, y: p.y })));
-  const cross = (finPts[1].x - finPts[0].x) * (finPts[2].y - finPts[0].y) - (finPts[1].y - finPts[0].y) * (finPts[2].x - finPts[0].x);
-  assert.ok(Math.abs(cross) < 1e-6, "つまんだ後の斜め線は一直線");
-  assert.ok(front.guides.every((g) => Math.abs(g.y1 - neckPts[1].y) < 1e-9), "つまみガイド3本の上端は段の高さでそろう");
+  assert.ok(Math.abs(bigNeck.kimono.neckArc - bigNeck.Ne / 2) < 0.05, `首回りが大きくても後ろ弧 ${bigNeck.kimono.neckArc} ≒ 目標 ${bigNeck.Ne / 2}`);
   assert.ok(sleeve.fold, "袖に輪（折り）がある");
   assert.ok(r.pieces.every((p) => !p.seams.some((s) => s.type === "raglan")), "ラグラン線はない");
   const direct = computePattern({ garment: "kimono", length: 10, kimonoSleeveLength: 6 });
@@ -557,20 +562,19 @@ test("着物: 裾と前あきの縦の縁だけ縫い代を多めにできる（
   const a = offsetPolygon(sq, 0.7), b = offsetPolygonVar(sq, [0.7, 0.7, 0.7, 0.7]);
   assert.ok(a.every((p, i) => Math.abs(p.x - b[i].x) < 1e-9 && Math.abs(p.y - b[i].y) < 1e-9), "一律の距離なら従来のオフセットと一致");
   const r = computePattern({ garment: "kimono", length: 10, kimonoHemAllowance: 1.5 });
-  const back = r.pieces.find((p) => p.id === "kback");
-  assert.ok(Math.abs(Math.max(...back.cutPts.map((p) => p.y)) - 11.5) < 1e-9, "後身頃の裾は1.5cm");
-  const fr = r.pieces.find((p) => p.name.includes("右"));
-  assert.ok(Math.abs(Math.max(...fr.cutPts.map((p) => p.x)) - (Math.max(...fr.pts.map((p) => p.x)) + 1.5)) < 1e-9, "右の前あきの縦の縁は1.5cm");
-  const fl = r.pieces.find((p) => p.name.includes("左"));
-  assert.ok(Math.abs(Math.min(...fl.cutPts.map((p) => p.x)) - (Math.min(...fl.pts.map((p) => p.x)) - 1.5)) < 1e-9, "左の前あきの縦の縁も1.5cm");
+  const body = r.pieces.find((p) => p.name.includes("身頃（右"));
+  assert.ok(Math.abs(Math.max(...body.cutPts.map((p) => p.y)) - 11.5) < 1e-9, "後ろの裾は1.5cm");
+  assert.ok(Math.abs(Math.min(...body.cutPts.map((p) => p.y)) + 11.5) < 1e-9, "前の裾も1.5cm");
+  assert.ok(Math.abs(Math.min(...body.cutPts.map((p) => p.x)) - (Math.min(...body.pts.map((p) => p.x)) - 1.5)) < 1e-9, "右身頃の前あきの縦の縁は1.5cm");
+  const bodyL = r.pieces.find((p) => p.name.includes("身頃（左"));
+  assert.ok(Math.abs(Math.max(...bodyL.cutPts.map((p) => p.x)) - (Math.max(...bodyL.pts.map((p) => p.x)) + 1.5)) < 1e-9, "左身頃の前あきの縦の縁も1.5cm");
   const html = require("node:fs").readFileSync(__dirname + "/../index.html", "utf8");
   assert.ok(html.includes('id="inKimonoHemAllow"'), "画面に裾・前あきの縫い代の入力がある");
   // 三つ折り用の縁には二つ折り用（通常の縫い代）の裁ち切り線も併記される
-  assert.equal(back.altLines.length, 1, "後身頃は裾の1辺だけ併記");
-  assert.ok(Math.abs(back.altLines[0].y1 - 10.7) < 1e-9 && Math.abs(back.altLines[0].y2 - 10.7) < 1e-9, "二つ折り用の線は通常の縫い代0.7の位置");
-  assert.equal(fr.altLines.length, 2, "前身頃は前あき縦＋裾の2辺を併記");
+  assert.equal(body.altLines.length, 3, "身頃は前あき縦＋前の裾＋後ろの裾の3辺を併記");
+  assert.ok(body.altLines.some((l) => Math.abs(l.y1 - 10.7) < 1e-9 && Math.abs(l.y2 - 10.7) < 1e-9), "後ろ裾の二つ折り用の線は通常の縫い代0.7の位置");
   const plain = computePattern({ garment: "kimono", length: 10 });
-  assert.ok(!plain.pieces.find((p) => p.id === "kback").altLines, "三つ折り用の追加がないときは併記しない");
+  assert.ok(!plain.pieces.find((p) => p.id === "kbody").altLines, "三つ折り用の追加がないときは併記しない");
 });
 
 test("着物では効かない入力がグレーになる", () => {
@@ -581,7 +585,7 @@ test("着物では効かない入力がグレーになる", () => {
   // 実測でも裏付け: 深さ調整は着物の形を変えず、首回り（肩幅の自動調整）とゆとりは変える
   const sig = (r) => JSON.stringify(r.pieces.map((p) => p.pts));
   const base = computePattern({ garment: "kimono", length: 10 });
-  assert.notEqual(sig(computePattern({ garment: "kimono", length: 10, neck: 30 })), sig(base), "首回りは肩幅の自動調整経由で着物に効く");
+  assert.notEqual(sig(computePattern({ garment: "kimono", length: 10, neck: 30 })), sig(base), "首回りは首元の自動調整経由で着物に効く");
   assert.equal(sig(computePattern({ garment: "kimono", length: 10, neckDepthAdj: 1 })), sig(base), "深さ調整は着物に効かない");
   assert.notEqual(sig(computePattern({ garment: "kimono", length: 10, easePct: 25 })), sig(base), "ゆとり（身幅）は着物に効く");
 });
