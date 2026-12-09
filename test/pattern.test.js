@@ -509,9 +509,9 @@ test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に
   const Wf = r.Wb * 0.80;
   const bXs = body.pts.map((p) => p.x), bYs = body.pts.map((p) => p.y);
   assert.ok(Math.abs(Math.max(...bYs) - Math.min(...bYs) - 20) < 1e-9, "身頃の高さは着丈×2（前後一体）");
-  assert.ok(Math.abs(Math.max(...bXs) - Math.min(...bXs) - (Wf + 1 + r.kimono.flare + r.kimono.inset)) < 1e-9, "身頃の幅は前身頃幅＋おくみのつまみ分＋末広がり＋脇の内寄せ");
-  // 肩の折りは目安（着丈×0.2、0.8〜1.6cm）まで短くする。首ぐりの弧は目標どおりのまま
-  assert.ok(r.kimono.shoulder <= 1.6 + 1e-9 && r.kimono.shoulder > 0, `肩の折り ${r.kimono.shoulder} は目安以内`);
+  assert.ok(Math.abs(Math.max(...bXs) - Math.min(...bXs) - (Wf + 1 + r.kimono.flare + r.kimono.inset / 2)) < 1e-9, "身頃の幅は前身頃幅＋おくみのつまみ分＋末広がり＋脇の内寄せの半分（裾の全幅は内寄せ前と同じ）");
+  // 肩の折りは目安（着丈×0.13、0.5〜1.2cm）まで短くする。首ぐりの弧は目標どおりのまま
+  assert.ok(r.kimono.shoulder <= 1.2 + 1e-9 && r.kimono.shoulder > 0, `肩の折り ${r.kimono.shoulder} は目安以内`);
   // 打ち合わせの線が前あきに届く高さは着丈の半分
   const neckEnd = body.seams.find((s) => s.type === "neck").pts.at(-1);
   assert.ok(Math.abs(-neckEnd.y - 10 * 0.5) < 1e-9, "斜め線の終わりは着丈の半分の高さ");
@@ -533,7 +533,7 @@ test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に
   const attachPts = body.seams.find((s) => s.type === "attach").pts;
   assert.ok(attachPts.every((p) => Math.abs(p.x - attachPts[0].x) < 1e-9), "袖付けの線は垂直");
   const sideF = body.seams.filter((s) => s.type === "side")[0];
-  assert.ok(Math.abs(Math.max(...sideF.pts.map((p) => p.x)) - (r.Wb + r.kimono.flare)) < 1e-9, "裾では末広がりの広がりに達する");
+  assert.ok(Math.abs(Math.max(...sideF.pts.map((p) => p.x)) - (r.Wb + r.kimono.flare - r.kimono.inset / 2)) < 1e-9, "裾の角は末広がりから内寄せの半分を引いた位置");
   // 脇線は前後で一致（同じ身頃の上下）
   const sides = body.seams.filter((s) => s.type === "side");
   assert.ok(Math.abs(polyLen(sides[0].pts) - polyLen(sides[1].pts)) < 1e-9, "脇線が前後で一致");

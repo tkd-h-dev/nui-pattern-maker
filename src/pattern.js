@@ -403,17 +403,47 @@ function computePattern(input = {}) {
        脇線を垂直に保ち、広がりは袖付けより下で滑らかに付ける。
        脇線全体を斜めにすると、付けた袖が広がりの角度（約10°）だけ
        上を向いてしまうため（2026-12-09 ユーザー指摘）。 */
+    /* 脇の角を内側に寄せた分（insetK）は、半分を前身頃の幅の広がりで、
+       半分を裾の角の内寄せで吸収する（身頃の裾の全幅は寄せる前と
+       同じになる）。脇線の移動量は insetK/2＋flareK に収まる。 */
     const sideXat = (y) => {
       const ay = Math.abs(y);
       if (ay <= AH) return -insetK;
       const t = (ay - AH) / (L - AH);
-      return -insetK + (insetK + flareK) * t * t * (3 - 2 * t); // 滑らかに広がる（付け根は垂直のまま）
+      return -insetK + (insetK / 2 + flareK) * t * t * (3 - 2 * t); // 滑らかに広がる（付け根は垂直のまま）
     };
-    const sideCurvePts = (sign) => { // 袖付けの下端→裾の角の脇線（前・後共通の曲線）
-      // 両端では細かく刻む（曲線の接線が垂直に戻る端で、粗いと裾の角の
-      // 裁ち切り線が外へ飛び出すため）
-      const ts = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.97, 1];
-      return ts.map((t) => { const y = AH + (L - AH) * t; return { x: Wb + sideXat(y), y: sign * y }; });
+    const sideCurvePts = (sign) => { // 袖付けの下端→裾の角の脇線（前・後共通）
+      /* 袖付けの下端からはまず直線で斜めに張り出し、裾近くで滑らかに
+         垂直に戻して裾の角に届く。付け根からS字カーブにすると、曲がりが
+         急な部分で縫い代の裁ち切り線が内側に折れ返ってしまうため、
+         張り出しの角度ψは裾の角に届くよう二分法で決める。 */
+      const N = 48, yB = AH + (L - AH) * 0.55, targetX = Wb + sideXat(L);
+      const smooth01 = (t) => { const s = clamp(t, 0, 1); return s * s * (3 - 2 * s); };
+      const build = (psi) => {
+        const pts = [{ x: SCx, y: AH }];
+        let x = SCx;
+        for (let i = 1; i <= N; i++) {
+          const y0 = AH + ((L - AH) * (i - 1)) / N, y1 = AH + ((L - AH) * i) / N;
+          const th = (yy) => psi * (1 - smooth01((yy - yB) / (L - yB)));
+          x += Math.tan((th(y0) + th(y1)) / 2) * (y1 - y0);
+          pts.push({ x, y: y1 });
+        }
+        return pts;
+      };
+      let lo = 0.02, hi = 1.35;
+      for (let it = 0; it < 24; it++) { const mid = (lo + hi) / 2; if (build(mid).at(-1).x < targetX) lo = mid; else hi = mid; }
+      const fine = build((lo + hi) / 2);
+      /* 付け根の角の近くは点を間引く（角のミッターより内側に来る点が
+         あると、裁ち切り線がそこで折れ返してしまうため） */
+      const thinned = [fine[0]];
+      for (let i = 1; i < fine.length - 1; i++) {
+        const need = thinned.length === 1 ? 0.6 : 0.28;
+        const last = thinned[thinned.length - 1];
+        if (Math.hypot(fine[i].x - last.x, fine[i].y - last.y) >= need) thinned.push(fine[i]);
+      }
+      const lastFine = fine[fine.length - 1];
+      thinned.push({ x: targetX, y: lastFine.y });
+      return thinned.map((p) => ({ x: p.x, y: sign * p.y }));
     };
     if (sw < 2) warnings.push("袖の長さが短く、袖口がほとんど取れません。袖の長さを長くしてください。");
     if (2 * sd < Ae) warnings.push("袂の筒（袖丈×2）が腕回りより細くなります。袖丈（袂）を長くすると腕が通ります。");
@@ -457,7 +487,7 @@ function computePattern(input = {}) {
     /* 肩の折りが長くならないよう、脇の角を内側に寄せる（2026-12-09
        ユーザー指摘「まだ肩がながすぎる」）。首ぐりの弧と打ち合わせの
        形はそのままに、寄せた分は袖付けより下の脇線の広がりで戻す。 */
-    const foldTarget = clamp(L * 0.2, 0.8, 1.6); // 肩の折りの長さの目安
+    const foldTarget = clamp(L * 0.13, 0.5, 1.2); // 肩の折りの長さの目安（2026-12-09 ユーザー希望でさらに短く）
     insetK = Math.max(0, Wb - NPb.x - foldTarget);
     const SCx = Wb - insetK; // 脇の角の位置（肩の折りの外側の端）
     const foldLen = SCx - NPb.x; // 肩の折りの長さ（首元のはし〜脇の角）
@@ -509,13 +539,30 @@ function computePattern(input = {}) {
        裁ち切り線が角の内側で折れ返ってしまうため。衿は丸めた後の
        実測の長さで作る。 */
     const iNP = halfArc.length - 1;
-    const blendA = neckRaw[iNP - 3], blendB = neckRaw[iNP + 3], blendC = neckRaw[iNP];
+    /* 肩点の前後1.3cmの地点を補間で取り、そこを2次ベジェでつなぐ
+       （サンプル数で決めると、小さいサイズで丸みが急になりすぎるため） */
+    const walkPt = (idx, dir, dist) => {
+      let acc = 0, i = idx;
+      while (i + dir >= 0 && i + dir < neckRaw.length) {
+        const j = i + dir;
+        const segLen = Math.hypot(neckRaw[j].x - neckRaw[i].x, neckRaw[j].y - neckRaw[i].y);
+        if (acc + segLen >= dist) { const t = (dist - acc) / segLen; return { pt: { x: neckRaw[i].x + (neckRaw[j].x - neckRaw[i].x) * t, y: neckRaw[i].y + (neckRaw[j].y - neckRaw[i].y) * t }, keep: dir > 0 ? j : i, len: dist }; }
+        acc += segLen; i = j;
+      }
+      return { pt: neckRaw[i], keep: i, len: acc };
+    };
+    const wA = walkPt(iNP, -1, 1.3), wB = walkPt(iNP, 1, 1.3);
+    const blendA = wA.pt, blendB = wB.pt, blendC = neckRaw[iNP];
     const blend = [];
     for (let i = 1; i < 7; i++) {
       const t = i / 7, u = 1 - t;
       blend.push({ x: u * u * blendA.x + 2 * u * t * blendC.x + t * t * blendB.x, y: u * u * blendA.y + 2 * u * t * blendC.y + t * t * blendB.y });
     }
-    const neckPath = [...neckRaw.slice(0, iNP - 2), ...blend, ...neckRaw.slice(iNP + 3)];
+    // 補間点のすぐ近くの元のサンプルは落とす（点が近すぎると裁ち切り線が潰れるため）
+    let keepA = wA.keep, keepB = wB.keep;
+    while (keepA > 0 && Math.hypot(neckRaw[keepA - 1].x - blendA.x, neckRaw[keepA - 1].y - blendA.y) < 0.15) keepA--;
+    while (keepB < neckRaw.length - 1 && Math.hypot(neckRaw[keepB].x - blendB.x, neckRaw[keepB].y - blendB.y) < 0.15) keepB++;
+    const neckPath = [...neckRaw.slice(0, keepA), blendA, ...blend, blendB, ...neckRaw.slice(keepB)];
     const seg = []; // {p, a}: a はその点から次の点への辺の縫い代
     neckPath.forEach((p, i) => seg.push({ p, a: i === neckPath.length - 1 ? hemAllow : sa })); // 最後の点の先は前あきの縦の縁
     seg.push({ p: Mf(CORNERf), a: hemAllow }); // 前の裾
@@ -582,7 +629,7 @@ function computePattern(input = {}) {
     // 端を折り返して入れ込むため、両端に1cmずつ余裕を足す。
     const collarEndExtra = 1.0; // 衿の端の余裕（片側）
     const neckSideLen = polyLen(halfArc) + diagLen
-      - polyLen(halfArc.slice(iNP - 3)) - polyLen(diagCurve.slice(0, 4))
+      - wA.len - wB.len
       + polyLen([blendA, ...blend, blendB]); // 肩点を丸めた後の片側の付け線の長さ
     const Lc = 2 * neckSideLen + 2 * collarEndExtra;
     const cwK = Number.isFinite(o.kimonoCollarWidth) ? clamp(o.kimonoCollarWidth, 0.5, 3.5) : clamp(o.collarWidth, 0.5, 3.5); // 衿の太さ（仕上がり幅）
