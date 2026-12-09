@@ -414,37 +414,18 @@ function computePattern(input = {}) {
       return -insetK + bowK + (insetK / 2 + flareK - bowK) * t * t * (3 - 2 * t);
     };
     const sideCurvePts = (sign) => { // 袖付けの下端→裾の角の脇線（前・後共通）
-      /* 袖付けの下端からはまず直線で斜めに張り出し、裾近くで滑らかに
-         垂直に戻して裾の角に届く。付け根からS字カーブにすると、曲がりが
-         急な部分で縫い代の裁ち切り線が内側に折れ返ってしまうため、
-         張り出しの角度ψは裾の角に届くよう二分法で決める。 */
-      const N = 48, yB = AH + (L - AH) * 0.55, targetX = Wb + sideXat(L);
-      const smooth01 = (t) => { const s = clamp(t, 0, 1); return s * s * (3 - 2 * s); };
-      const build = (psi) => {
-        const pts = [{ x: Wb + sideXat(AH), y: AH }];
-        let x = Wb + sideXat(AH);
-        for (let i = 1; i <= N; i++) {
-          const y0 = AH + ((L - AH) * (i - 1)) / N, y1 = AH + ((L - AH) * i) / N;
-          const th = (yy) => psi * (1 - smooth01((yy - yB) / (L - yB)));
-          x += Math.tan((th(y0) + th(y1)) / 2) * (y1 - y0);
-          pts.push({ x, y: y1 });
-        }
-        return pts;
-      };
-      let lo = 0.02, hi = 1.35;
-      for (let it = 0; it < 24; it++) { const mid = (lo + hi) / 2; if (build(mid).at(-1).x < targetX) lo = mid; else hi = mid; }
-      const fine = build((lo + hi) / 2);
-      /* 付け根の角の近くは点を間引く（角のミッターより内側に来る点が
-         あると、裁ち切り線がそこで折れ返してしまうため） */
-      const thinned = [fine[0]];
-      for (let i = 1; i < fine.length - 1; i++) {
-        const need = thinned.length === 1 ? 0.6 : 0.28;
-        const last = thinned[thinned.length - 1];
-        if (Math.hypot(fine[i].x - last.x, fine[i].y - last.y) >= need) thinned.push(fine[i]);
-      }
-      const lastFine = fine[fine.length - 1];
-      thinned.push({ x: targetX, y: lastFine.y });
-      return thinned.map((p) => ({ x: p.x, y: sign * p.y }));
+      /* 袖付けの下端から直線で斜めに張り出し、裾の角の手前だけ短く
+         垂直に落とす（どちらも直線）。カーブで垂直に戻すと裾付近が
+         すぼまって見えるため（2026-12-09 ユーザー指摘）。斜めのまま
+         角に届くと、裾の太い縫い代（1.5cm）との交点で裁ち切り線が
+         横に長く尖ってしまうため、最後だけ垂直にする。
+         端点は従来と同じなので裾幅は不変。 */
+      const tick = clamp((L - AH) * 0.35, 0.3, 0.6); // 裾の角の手前の垂直な区間
+      return [
+        { x: Wb + sideXat(AH), y: sign * AH },
+        { x: Wb + sideXat(L), y: sign * (L - tick) },
+        { x: Wb + sideXat(L), y: sign * L },
+      ];
     };
     if (sw < 2) warnings.push("袖の長さが短く、袖口がほとんど取れません。袖の長さを長くしてください。");
     if (2 * sd < Ae) warnings.push("袂の筒（袖丈×2）が腕回りより細くなります。袖丈（袂）を長くすると腕が通ります。");
