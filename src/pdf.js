@@ -76,7 +76,6 @@
     });
   }
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const fmt = (v, n = 1) => v.toFixed(n);
 
   /**
    * スケール帯のSVG断片。座標は絶対座標で、(vx, topY) から幅 vw の帯を描く。

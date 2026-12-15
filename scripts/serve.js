@@ -26,7 +26,9 @@ const types = {
 const presetsFile = process.env.NUI_PRESETS_FILE || path.join(root, "presets.json");
 
 const server = http.createServer((req, res) => {
-  const urlPath0 = decodeURIComponent((req.url || "/").split("?")[0]);
+  let urlPath0;
+  try { urlPath0 = decodeURIComponent((req.url || "/").split("?")[0]); }
+  catch (e) { res.writeHead(400); return res.end("Bad Request"); }
   if (urlPath0 === "/api/presets") {
     if (req.method === "GET") {
       fs.readFile(presetsFile, (err, data) => {
@@ -62,7 +64,7 @@ const server = http.createServer((req, res) => {
   let urlPath = urlPath0;
   if (urlPath === "/") urlPath = "/index.html";
   const file = path.join(root, urlPath);
-  if (!file.startsWith(root)) { res.writeHead(403); return res.end("Forbidden"); }
+  if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403); return res.end("Forbidden"); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not Found"); }
     res.writeHead(200, { "Content-Type": types[path.extname(file)] || "application/octet-stream" });

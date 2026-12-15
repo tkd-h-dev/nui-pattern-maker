@@ -564,6 +564,31 @@ test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に
   assert.ok(html.includes('data-garment="kimono"') && html.includes('id="inKimonoSleeve"') && html.includes('id="inSleeveDrop"'), "画面に着物ボタンと着物用寸法がある");
 });
 
+test("着物: ぬいの形（座りは末広がり、立ちは筒型）で脇線が変わる", () => {
+  const base = { garment: "kimono", kimonoCollarWidth: 0.5, kimonoSleeveLength: 4.2, sleeveDrop: 5, kimonoHemAllowance: 1.5 };
+  const sit = computePattern(base); // 既定は座り
+  assert.equal(sit.kimono.shape, "sitting");
+  assert.ok(sit.kimono.flare > 0, "座りは末広がり（裾が広がる）");
+  const stand = computePattern({ ...base, kimonoShape: "standing" });
+  assert.equal(stand.kimono.shape, "standing");
+  assert.equal(stand.kimono.flare, 0, "立ちは筒型（裾の広がりなし）");
+  const body = stand.pieces.find((p) => p.name.includes("右"));
+  const sides = body.seams.filter((s) => s.type === "side");
+  assert.ok(Math.abs(polyLen(sides[0].pts) - polyLen(sides[1].pts)) < 1e-9, "立ちでも脇線が前後で一致");
+  const cornerX = Math.max(...sides[0].pts.map((p) => p.x));
+  assert.ok(Math.abs(cornerX - (stand.Wb - stand.kimono.inset / 2)) < 1e-9, "立ちの裾の角は広がりなしの位置（裾の全幅は胴回りどおり）");
+  assert.equal(stand.warnings.length, 0, "立ちでも警告なし");
+  // 脇の内寄せが小さい体型（首回りが大きい）でも脇線はすぼまらない
+  const bigNeck = computePattern({ garment: "kimono", kimonoShape: "standing", neck: 30, chest: 28.5, length: 6 });
+  const bnBody = bigNeck.pieces.find((p) => p.name.includes("右"));
+  const bnSide = bnBody.seams.filter((s) => s.type === "side")[1]; // 後ろ側
+  assert.ok(bnSide.pts[bnSide.pts.length - 1].x >= bnSide.pts[0].x - 1e-9, "立ちでも脇線が裾に向けてすぼまらない");
+  const html = require("node:fs").readFileSync(__dirname + "/../index.html", "utf8");
+  assert.ok(html.includes('data-kshape="sitting"') && html.includes('data-kshape="standing"'), "画面にぬいの形の選択がある");
+  const app = require("node:fs").readFileSync(__dirname + "/../src/app.js", "utf8");
+  assert.ok(/let kimonoShape/.test(app), "kimonoShape が宣言されている（未宣言だと画面が止まる）");
+});
+
 test("着物の衿の太さは専用入力で調整できる", () => {
   const thin = computePattern({ garment: "kimono", kimonoCollarWidth: 0.5 });
   assert.equal(thin.kimono.collarWidth, 0.5, "衿の太さは5mmまで細くできる");
