@@ -469,6 +469,13 @@ function addCollar(ctx, pieces) {
      点（襟先）へ斜めにつなぐ。ずらし量は、前端の辺が垂線から40°
      （開き約80°）傾く量にする。襟先の長さはその斜辺の長さ。 */
   let outline = [...inner, ...[...outer].reverse()];
+  if (isRound) {
+    /* 先端では内側と外側の点が重なる（幅0）。重複点があるとオフセットが
+       破綻して裁ち切り線が先端を切り取ってしまう（縫い代が消える）ため、
+       先端に近すぎる点を除く（2026-12-16 ユーザー指摘）。 */
+    const tip = inner[inner.length - 1];
+    outline = outline.filter((p, i) => i === inner.length - 1 || Math.hypot(p.x - tip.x, p.y - tip.y) > 0.05);
+  }
   let pointLen = null, opening = null;
   if (!isRound) {
     const leafW = cw - standH;

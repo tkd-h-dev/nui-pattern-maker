@@ -492,6 +492,25 @@ test("衿オプション: 丸衿とレギュラーカラー（付け線が衿ぐ
   assert.ok(aG < aS - 0.5, `カーブが長いほど衿の面積が小さい (${aG} < ${aS})`);
   assert.equal(gentle.collar.taper, 3);
   assert.equal(computePattern({ collar: "round", roundTaper: 99 }).collar.taper, 4, "カーブは4cmで頭打ち");
+  // 先端でも縫い代が切れていない（裁ち切り線が先端から縫い代ぶん離れている）
+  const distToPoly = (p, poly) => {
+    let m = Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const vx = b.x - a.x, vy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1)));
+      m = Math.min(m, Math.hypot(p.x - (a.x + vx * t), p.y - (a.y + vy * t)));
+    }
+    return m;
+  };
+  for (const taper of [0.3, 2.2, 4]) {
+    const rr = computePattern({ collar: "round", collarWidth: 1.8, roundTaper: taper });
+    for (const c of rr.pieces.filter((p) => p.id === "collar")) {
+      const neck = c.seams.find((s) => s.type === "neck").pts;
+      const tip = neck[neck.length - 1];
+      assert.ok(distToPoly(tip, c.cutPts) >= 0.7 * 0.9, `カーブ${taper}cm: 先端の縫い代が切れている`);
+    }
+  }
 });
 
 test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に沿い、衿と袖付けの長さが合う", () => {
