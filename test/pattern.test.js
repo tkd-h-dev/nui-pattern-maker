@@ -475,7 +475,7 @@ test("衿オプション: 丸衿とレギュラーカラー（付け線が衿ぐ
     }
     if (type === "round") {
       assert.ok(!cs[0].guides, "丸衿に折り線はない");
-      assert.equal(r.collar.taper, 1.3, "丸衿のカーブの既定は1.3cm");
+      assert.equal(r.collar.taper, 2.2, "丸衿のカーブの既定は2.2cm");
     }
     assert.ok(Math.abs(r.collar.innerLen - r.Ne / 2) < 0.15, "衿情報の付け線長も一致");
   }

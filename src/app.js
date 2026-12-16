@@ -26,7 +26,7 @@
     ["skirtLen", "inSkirtLen", "skirtLength", 6],
     ["gather", "inGather", "gatherRatio", 1.5],
     ["collarW", "inCollarW", "collarWidth", 1.8, "collarWidth"],
-    ["roundTaper", "inRoundTaper", "roundTaper", 1.3],
+    ["roundTaper", "inRoundTaper", "roundTaper", 2.2],
     ["kimonoSleeve", "inKimonoSleeve", "kimonoSleeveLength", 4.2, "kimonoSleeveLength"],
     ["sleeveDrop", "inSleeveDrop", "sleeveDrop", 5],
     ["kimonoCollarW", "inKimonoCollarW", "kimonoCollarWidth", 0.5, "kimonoCollarWidth"],

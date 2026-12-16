@@ -179,7 +179,7 @@ const DEFAULTS = {
   circleAngle: 360,       // サーキュラースカートの広がり角度（度）: 360=全円 270=3/4円 180=半円 90=1/4円
   collar: "none",         // 衿: "none" | "round"（丸衿）| "regular"（レギュラーカラー）
   collarWidth: 1.8,       // 衿の幅 cm（丸衿=衿幅、レギュラー=台衿＋上衿の合計）
-  roundTaper: 1.3,        // 丸衿のカーブ cm（前端から何cm手前で細くなり始めるか。大きいほどなだらかで長いカーブ）
+  roundTaper: 2.2,        // 丸衿のカーブ cm（前端から何cm手前で細くなり始めるか。大きいほどなだらかで長いカーブ）
 };
 
 /* ---------- ラグラン身頃・袖（Tシャツ／ワンピース共通） ---------- */
@@ -449,12 +449,12 @@ function addCollar(ctx, pieces) {
     return { x: inner[i].x - ty * w, y: inner[i].y + tx * w }; // 進行方向の右側が外側
   };
   const isRound = o.collar === "round";
-  const taperLen = clamp(Number.isFinite(o.roundTaper) ? o.roundTaper : 1.3, 0.3, 4); // 丸衿のカーブの長さ
+  const taperLen = clamp(Number.isFinite(o.roundTaper) ? o.roundTaper : 2.2, 0.3, 4); // 丸衿のカーブの長さ
   const outer = inner.map((p, i) => {
     let w = cw;
-    if (isRound) { // 丸衿: 前中心に向けて幅をなだらかに細く（丸い前端。先端は少し残して裁ち切り線が尖らないように）
+    if (isRound) { // 丸衿: 前中心に向けて幅をなだらかに細く（先端は少し残して、下の円弧で丸くつなぐ）
       const remain = totalLen - cum[i];
-      if (remain < taperLen) { const t = Math.max(remain / taperLen, 0); w = cw * (0.18 + 0.82 * (t * t * (3 - 2 * t))); }
+      if (remain < taperLen) { const t = Math.max(remain / taperLen, 0); w = cw * (0.20 + 0.80 * (t * t * (3 - 2 * t))); }
     }
     return outerAt(i, w);
   });
@@ -468,6 +468,26 @@ function addCollar(ctx, pieces) {
      点（襟先）へ斜めにつなぐ。ずらし量は、前端の辺が垂線から40°
      （開き約80°）傾く量にする。襟先の長さはその斜辺の長さ。 */
   let outline = [...inner, ...[...outer].reverse()];
+  if (isRound) {
+    /* 前端を丸くする（2026-12-16 ユーザー指摘「前の繋がる部分が角ばっている」）。
+       従来は前端の辺を直線で切っていたため平らで角のある先端になっていた。
+       外側の先端から内側の前端へ、前に膨らむ半円弧でつなぐ。 */
+    const tipO = outer[outer.length - 1], tipI = inner[inner.length - 1];
+    const mx = (tipO.x + tipI.x) / 2, my = (tipO.y + tipI.y) / 2;
+    const R = Math.hypot(tipO.x - tipI.x, tipO.y - tipI.y) / 2 || 0.01;
+    const ux = (tipO.x - mx) / R, uy = (tipO.y - my) / R;
+    const pPrev = inner[inner.length - 2];
+    let tx = tipI.x - pPrev.x, ty = tipI.y - pPrev.y; // 前向きの接線
+    const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const dot = ux * tx + uy * ty; tx -= dot * ux; ty -= dot * uy; // u に直交化
+    const tl2 = Math.hypot(tx, ty) || 1; tx /= tl2; ty /= tl2;
+    const cap = [];
+    for (let k = 4; k >= 1; k--) {
+      const ph = (Math.PI * k) / 5;
+      cap.push({ x: mx + R * (Math.cos(ph) * ux + Math.sin(ph) * tx), y: my + R * (Math.cos(ph) * uy + Math.sin(ph) * ty) });
+    }
+    outline = [...inner, ...cap, ...[...outer].reverse()];
+  }
   let pointLen = null, opening = null;
   if (!isRound) {
     const leafW = cw - standH;
