@@ -132,6 +132,12 @@
     // 種類に応じて関係する入力だけ見せる（スカート丈はワンピース時、倍率はギャザー時、
     // 広がりはサーキュラー時、袖の長さと袂の長さは着物時。着物では通常の袖丈と衿セレクタを隠す）
     const kimono = garment === "kimono";
+    // ワンピースの着丈は普通スカート込みの全長なので、身頃側の入力は
+    // 「身頃の長さ（ウエスト位置まで）」と表示する（2026-12-16 ユーザー指摘）
+    const dress = garment === "gather" || garment === "circle";
+    $("lblLength").innerHTML = dress
+      ? `身頃の長さ <span class="hint">cm・ウエスト位置まで</span>`
+      : `着丈 <span class="hint">cm</span>`;
     $("fldSkirtLen").style.display = garment === "tshirt" || kimono ? "none" : "";
     $("fldGather").style.display = garment === "gather" ? "" : "none";
     $("fldAngle").style.display = garment === "circle" ? "" : "none";
@@ -167,7 +173,7 @@
         ${r.kimono ? `<tr><th>着物</th><td colspan="3">袖の長さ ${fmt(r.kimono.sleeveLength)} cm（裄丈 ${fmt(r.kimono.yuki)} cm）・袂の長さ ${fmt(r.kimono.sleeveDrop)} cm・袖付け ${fmt(r.kimono.attach)} cm（わずかに斜めの浅いV字で、袖の付け線も同じ形に裁断）・肩線なし（肩で折る一体型、肩の折り ${fmt(r.kimono.shoulder)} cm）・後ろ首ぐり ${fmt(r.kimono.neckArc)} cm（首回り（ゆとり後）の半分に一致）・ぬいの形は${r.kimono.shape === "standing" ? "立ち（筒型・脇線は直線）" : "座り（末広がり）"}で裾の広がり 片側 ${fmt(r.kimono.flare)} cm・衿の長さ ${fmt(r.kimono.collarLen)} cm（型紙は半分・輪で、輪の位置が後ろ中心。仕上がり幅 ${fmt(r.kimono.collarWidth)} cm・端を折り返して入れ込むため両端に1cmずつ余裕つき）。裾と前あきの縦の縁は、実線が三つ折り用（${fmt(r.kimono.hemAllowance)} cm）、内側の破線が二つ折り用（${fmt(r.inputs.sa)} cm）の裁ち切り線です。背中心は左右の身頃を縫い合わせます。身頃の破線は肩の折り線です。前身頃のおくみ線は、破線の真ん中の線を山にして5mmつまんで縫う前提で、その分（1cm）幅を足してあります（衿の付け線はつまんだ後の長さ）。合わせは前身頃の合わせ目（●印）の位置に小さなマジックテープかスナップを付けると安定します</td></tr>`
         : `<tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
         <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>`}
-        ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "広がり／スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `${r.skirt.angleDeg}°・半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）・型紙は半分（輪）`}</td></tr>` : ""}
+        ${r.skirt ? `<tr><th>スカート丈／着丈</th><td>${fmt(r.skirt.len)} cm／身頃と合わせて ${fmt(r.inputs.L + r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "広がり／スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `${r.skirt.angleDeg}°・半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）・型紙は半分（輪）`}</td></tr>` : ""}
         ${r.collar ? `<tr><th>衿</th><td colspan="3">${r.collar.type === "round" ? "丸衿" : "レギュラーカラー"}・幅 ${fmt(r.collar.width)} cm${r.collar.type === "regular" ? `（台衿 ${fmt(r.collar.stand)} cm・破線が折り線）・襟先 ${fmt(r.collar.pointLen)} cm・開き約${Math.round(r.collar.opening)}°` : `・カーブ ${fmt(r.collar.taper)} cm`}・付け線は片側 ${fmt(r.collar.innerLen, 2)} cm（衿ぐり半周と一致）</td></tr>` : ""}
       </table>` +
       `<p class="seam-legend">縫い合わせる線は色で対応しています（同じ色同士を縫います）: ` +
