@@ -1,5 +1,6 @@
 {
   "description": "ぬい服パターンナー（寸法からぬいぐるみ服の実寸型紙を作る）",
+  "license": "MIT",
   "name": "nui-pattern-maker",
   "private": true,
   "scripts": {
