@@ -179,6 +179,7 @@ const DEFAULTS = {
   circleAngle: 360,       // サーキュラースカートの広がり角度（度）: 360=全円 270=3/4円 180=半円 90=1/4円
   collar: "none",         // 衿: "none" | "round"（丸衿）| "regular"（レギュラーカラー）
   collarWidth: 1.8,       // 衿の幅 cm（丸衿=衿幅、レギュラー=台衿＋上衿の合計）
+  roundTaper: 1.3,        // 丸衿のカーブ cm（前端から何cm手前で細くなり始めるか。大きいほどなだらかで長いカーブ）
 };
 
 /* ---------- ラグラン身頃・袖（Tシャツ／ワンピース共通） ---------- */
@@ -448,11 +449,12 @@ function addCollar(ctx, pieces) {
     return { x: inner[i].x - ty * w, y: inner[i].y + tx * w }; // 進行方向の右側が外側
   };
   const isRound = o.collar === "round";
+  const taperLen = clamp(Number.isFinite(o.roundTaper) ? o.roundTaper : 1.3, 0.3, 4); // 丸衿のカーブの長さ
   const outer = inner.map((p, i) => {
     let w = cw;
     if (isRound) { // 丸衿: 前中心に向けて幅をなだらかに細く（丸い前端。先端は少し残して裁ち切り線が尖らないように）
       const remain = totalLen - cum[i];
-      if (remain < 1.3) { const t = Math.max(remain / 1.3, 0); w = cw * (0.18 + 0.82 * (t * t * (3 - 2 * t))); }
+      if (remain < taperLen) { const t = Math.max(remain / taperLen, 0); w = cw * (0.18 + 0.82 * (t * t * (3 - 2 * t))); }
     }
     return outerAt(i, w);
   });
@@ -519,7 +521,7 @@ function addCollar(ctx, pieces) {
   const left = mkCollar("衿（左）", reflect);
   left.pts.reverse(); // 鏡像で巻き方向が逆になるので戻す
   pieces.push(left);
-  return { type: o.collar, width: cw, innerLen: totalLen, stand: standH, pointLen, opening };
+  return { type: o.collar, width: cw, innerLen: totalLen, stand: standH, pointLen, opening, taper: isRound ? taperLen : null };
 }
 
 /* ---------- 着物（前で重ねて留める） ----------

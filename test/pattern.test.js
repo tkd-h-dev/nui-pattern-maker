@@ -473,12 +473,25 @@ test("衿オプション: 丸衿とレギュラーカラー（付け線が衿ぐ
       assert.ok(r.collar.opening > 75 && r.collar.opening < 90, `開き ${r.collar.opening}° が標準の範囲`);
       assert.ok(r.collar.pointLen > r.collar.width - r.collar.stand, `襟先 ${r.collar.pointLen}cm が上衿幅より長い`);
     }
-    if (type === "round") assert.ok(!cs[0].guides, "丸衿に折り線はない");
+    if (type === "round") {
+      assert.ok(!cs[0].guides, "丸衿に折り線はない");
+      assert.equal(r.collar.taper, 1.3, "丸衿のカーブの既定は1.3cm");
+    }
     assert.ok(Math.abs(r.collar.innerLen - r.Ne / 2) < 0.15, "衿情報の付け線長も一致");
   }
   const fs = require("fs");
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
   assert.ok(html.includes('data-collar="round"') && html.includes('data-collar="regular"') && html.includes('id="inCollarW"'), "画面に衿ボタンと衿幅入力がある");
+  assert.ok(html.includes('id="inRoundTaper"'), "画面に丸衿のカーブ入力がある");
+  // 丸衿のカーブ: 大きいほど前端から遠い位置でも細くなっている（外側の線の面積が小さい）
+  const area = (pts) => Math.abs(pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
+  const gentle = computePattern({ collar: "round", collarWidth: 1.8, roundTaper: 3 });
+  const sharp = computePattern({ collar: "round", collarWidth: 1.8, roundTaper: 0.5 });
+  const aG = area(gentle.pieces.find((p) => p.name === "衿（右）").pts);
+  const aS = area(sharp.pieces.find((p) => p.name === "衿（右）").pts);
+  assert.ok(aG < aS - 0.5, `カーブが長いほど衿の面積が小さい (${aG} < ${aS})`);
+  assert.equal(gentle.collar.taper, 3);
+  assert.equal(computePattern({ collar: "round", roundTaper: 99 }).collar.taper, 4, "カーブは4cmで頭打ち");
 });
 
 test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に沿い、衿と袖付けの長さが合う", () => {

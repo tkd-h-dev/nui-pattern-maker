@@ -26,6 +26,7 @@
     ["skirtLen", "inSkirtLen", "skirtLength", 6],
     ["gather", "inGather", "gatherRatio", 1.5],
     ["collarW", "inCollarW", "collarWidth", 1.8, "collarWidth"],
+    ["roundTaper", "inRoundTaper", "roundTaper", 1.3],
     ["kimonoSleeve", "inKimonoSleeve", "kimonoSleeveLength", 4.2, "kimonoSleeveLength"],
     ["sleeveDrop", "inSleeveDrop", "sleeveDrop", 5],
     ["kimonoCollarW", "inKimonoCollarW", "kimonoCollarWidth", 0.5, "kimonoCollarWidth"],
@@ -123,6 +124,9 @@
     $("fldSleeveDrop").style.display = kimono ? "" : "none";
     $("fldKimonoCollar").style.display = kimono ? "" : "none";
     $("fldKimonoHem").style.display = kimono ? "" : "none";
+    const showRoundTaper = !kimono && collar === "round"; // 丸衿のカーブは丸衿のときだけ
+    $("lblRoundTaper").style.display = showRoundTaper ? "" : "none";
+    $("inRoundTaper").style.display = showRoundTaper ? "" : "none";
     // 着物では効かない入力をグレーにする（シャツ用の衿の幅・首ぐりの深さ全部と丸み（前だけ）。
     // 首回りは肩幅の自動調整に、丸み（共通・後ろだけ）は後ろ首ぐりの弧に効くのでグレーにしない）
     const dimIds = kimono ? ["inCollarW", "inNeckDepth", "inNeckDepthF", "inNeckDepthB", "inNeckRoundF"] : [];
@@ -146,7 +150,7 @@
         : `<tr><th>ラグラン線 身頃 ⇔ 袖</th><td colspan="3">${fmt(r.lengths.raglanBody, 2)} cm ⇔ ${fmt(r.lengths.raglanSleeve, 2)} cm（差 ${fmt(r.lengths.raglanDiff, 2)} cm）</td></tr>
         <tr><th>後身頃の重なり（マジックテープ）</th><td colspan="3">重なる帯の幅 ${fmt(r.velcro.band)} cm（片側の重なり代 ${fmt(r.velcro.each)} cm）</td></tr>`}
         ${r.skirt ? `<tr><th>スカート丈</th><td>${fmt(r.skirt.len)} cm</td><th>${r.garment === "gather" ? "ギャザー倍率" : "広がり／スカート外径"}</th><td>${r.garment === "gather" ? `${fmt(r.skirt.ratio)} 倍（布幅 ${fmt(r.skirt.flatWidth)} cm）` : `${r.skirt.angleDeg}°・半径 ${fmt(r.skirt.R)} cm（内円半径 ${fmt(r.skirt.rIn)} cm）・型紙は半分（輪）`}</td></tr>` : ""}
-        ${r.collar ? `<tr><th>衿</th><td colspan="3">${r.collar.type === "round" ? "丸衿" : "レギュラーカラー"}・幅 ${fmt(r.collar.width)} cm${r.collar.type === "regular" ? `（台衿 ${fmt(r.collar.stand)} cm・破線が折り線）・襟先 ${fmt(r.collar.pointLen)} cm・開き約${Math.round(r.collar.opening)}°` : ""}・付け線は片側 ${fmt(r.collar.innerLen, 2)} cm（衿ぐり半周と一致）</td></tr>` : ""}
+        ${r.collar ? `<tr><th>衿</th><td colspan="3">${r.collar.type === "round" ? "丸衿" : "レギュラーカラー"}・幅 ${fmt(r.collar.width)} cm${r.collar.type === "regular" ? `（台衿 ${fmt(r.collar.stand)} cm・破線が折り線）・襟先 ${fmt(r.collar.pointLen)} cm・開き約${Math.round(r.collar.opening)}°` : `・カーブ ${fmt(r.collar.taper)} cm`}・付け線は片側 ${fmt(r.collar.innerLen, 2)} cm（衿ぐり半周と一致）</td></tr>` : ""}
       </table>` +
       `<p class="seam-legend">縫い合わせる線は色で対応しています（同じ色同士を縫います）: ` +
       Object.entries(r.seamTypes).filter(([k]) => usedSeams.has(k)).map(([, t]) => `<span class="seam-chip" style="border-color:${t.color}"></span>${t.label}`).join("　") + `</p>`;
