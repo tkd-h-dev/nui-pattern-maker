@@ -467,7 +467,12 @@ test("衿オプション: 丸衿とレギュラーカラー（付け線が衿ぐ
       assert.ok(Math.abs(innerLen - r.Ne / 2) < 0.15, `${type} の付け線 ${innerLen} が衿ぐり半周 ${r.Ne / 2} と合う`);
       assert.equal(c.seams.filter((s) => s.type === "back").length, 1, "背中心の端が1つ");
     }
-    if (type === "regular") assert.ok(cs[0].guides && cs[0].guides.length > 10, "レギュラーには折り線ガイドがある");
+    if (type === "regular") {
+      assert.ok(cs[0].guides && cs[0].guides.length > 10, "レギュラーには折り線ガイドがある");
+      // 前端は斜めに切って襟先を作る: 開き約80°（標準75〜90°）、襟先は上衿の幅より長い
+      assert.ok(r.collar.opening > 75 && r.collar.opening < 90, `開き ${r.collar.opening}° が標準の範囲`);
+      assert.ok(r.collar.pointLen > r.collar.width - r.collar.stand, `襟先 ${r.collar.pointLen}cm が上衿幅より長い`);
+    }
     if (type === "round") assert.ok(!cs[0].guides, "丸衿に折り線はない");
     assert.ok(Math.abs(r.collar.innerLen - r.Ne / 2) < 0.15, "衿情報の付け線長も一致");
   }
@@ -516,8 +521,8 @@ test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に
   const neckEnd = body.seams.find((s) => s.type === "neck").pts.at(-1);
   assert.ok(Math.abs(-neckEnd.y - 10 * 0.5) < 1e-9, "斜め線の終わりは着丈の半分の高さ");
   assert.ok(r.kimono.flare > 0, "末広がりの広がり量がある");
-  // おくみのガイド3本は縦で、上端がそろう（折り線1本＋肩ダーツ6本と合わせて10本）
-  assert.equal((body.guides || []).length, 10, "肩の折り線1本＋肩ダーツ6本＋おくみのガイド3本");
+  // おくみのガイド3本は縦で、上端がそろう（折り線1本と合わせて4本。肩ダーツは2026-12-16に廃止）
+  assert.equal((body.guides || []).length, 4, "肩の折り線1本＋おくみのガイド3本");
   const okumiGuides = body.guides.slice(-3); // おくみのガイドは最後の3本
   assert.ok(okumiGuides.every((g) => Math.abs(g.x1 - g.x2) < 1e-9), "おくみ線は裾に対して垂直（縦の線）");
   assert.ok(okumiGuides.every((g) => Math.abs(g.y1 - okumiGuides[0].y1) < 1e-9), "おくみガイド3本の上端は段の高さでそろう");
@@ -536,10 +541,6 @@ test("着物: 肩で折る一体型で、後ろ首ぐりが首回りの半分に
   assert.ok(Math.abs(attachPts[2].x - attachPts[0].x) < 1e-9, "袖付けの両端は同じ位置（前後対称）");
   const sPts = sleeve.seams.find((s) => s.type === "attach").pts;
   assert.ok(Math.abs(sPts[0].x - r.kimono.bow) < 1e-9 && Math.abs(sPts[1].x) < 1e-9 && Math.abs(sPts[2].x - r.kimono.bow) < 1e-9, "袖の付け線も同じ浅いV字");
-  // 肩ダーツ: 折り線を底辺に前後へ描かれる（深さは kimono.dartDepth）
-  assert.ok(r.kimono.dartDepth >= 1.0, "肩ダーツの深さがある");
-  assert.ok(body.guides.some((g) => Math.abs(g.y2 + r.kimono.dartDepth) < 1e-9), "肩ダーツの線が前側に描かれる");
-  assert.ok(body.guides.some((g) => Math.abs(g.y2 - r.kimono.dartDepth) < 1e-9), "肩ダーツの線が後ろ側に描かれる");
   const sideF = body.seams.filter((s) => s.type === "side")[0];
   assert.ok(Math.abs(Math.max(...sideF.pts.map((p) => p.x)) - (r.Wb + r.kimono.flare - r.kimono.inset / 2)) < 1e-9, "裾の角は末広がりから内寄せの半分を引いた位置");
   // 脇線は前後で一致（同じ身頃の上下）

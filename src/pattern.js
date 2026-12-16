@@ -105,6 +105,32 @@ function offsetPolygonVar(pts, dists) {
 }
 function offsetPolygon(pts, d) { return offsetPolygonVar(pts, pts.map(() => d)); }
 
+/** 裁ち切り線の小さなループ（自己交差）を取り除く。
+ *  丸衿の前端のように曲率半径が縫い代より小さい場所では、オフセット線が
+ *  折れ返って小さなループを作る。交点で切り取って単純な輪郭に戻す。 */
+function removeLoops(pts) {
+  let out = pts;
+  for (let guard = 0; guard < 20; guard++) {
+    const n = out.length;
+    let found = null;
+    for (let i = 0; i < n && !found; i++) {
+      for (let j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue;
+        const a = out[i], b = out[(i + 1) % n], c = out[j], d = out[(j + 1) % n];
+        const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y;
+        const det = rx * sy - ry * sx;
+        if (Math.abs(det) < 1e-12) continue;
+        const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / det;
+        const u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / det;
+        if (t > 0 && t < 1 && u > 0 && u < 1) { found = { i, j, pt: { x: a.x + rx * t, y: a.y + ry * t } }; break; }
+      }
+    }
+    if (!found) break;
+    out = [...out.slice(0, found.i + 1), found.pt, ...out.slice(found.j + 1)];
+  }
+  return out;
+}
+
 /* 縫い合わせの対応を色で示すための縫い目種別。
    パーツ自体は白地にし、縫い合わせる線同士を同じ色で描く（2026-12-08 追加）。 */
 const SEAM_TYPES = {
@@ -388,7 +414,23 @@ function addCollar(ctx, pieces) {
     const vx = p.x - fEnd.x, vy = p.y - fEnd.y;
     return { x: sleeveEnd.x + vx * ca - vy * sa2, y: sleeveEnd.y + vx * sa2 + vy * ca };
   }).reverse(); // 端→中心
-  const inner = [...backHalf, sleeveEnd, ...frontTravel.slice(1)];
+  const innerRaw = [...backHalf, sleeveEnd, ...frontTravel.slice(1)];
+  /* 付け線を Catmull-Rom で3倍に刻み直す。元の点間隔（約0.33cm）のままだと、
+     丸衿の前端の絞り込み（最後の1.3cmで幅が細くなる部分）が4点ほどで
+     描かれてカクカクしてしまう（2026-12-16 ユーザー指摘）。 */
+  const inner = [];
+  for (let i = 0; i < innerRaw.length - 1; i++) {
+    const p0 = innerRaw[Math.max(0, i - 1)], p1 = innerRaw[i], p2 = innerRaw[i + 1], p3 = innerRaw[Math.min(innerRaw.length - 1, i + 2)];
+    for (let j = 0; j < 3; j++) {
+      const t = j / 3, t2 = t * t, t3 = t2 * t;
+      inner.push({
+        x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+        y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+      });
+    }
+  }
+  inner.push(innerRaw[innerRaw.length - 1]);
+  const notchIdx = half * 3; // 衿ぐり端（肩の位置）は刻み直し後のこの位置
   // 累積長と、広い窓で取った接線→外向き法線
   const cum = [0];
   for (let i = 1; i < inner.length; i++) cum.push(cum[i - 1] + Math.hypot(inner[i].x - inner[i - 1].x, inner[i].y - inner[i - 1].y));
@@ -416,8 +458,37 @@ function addCollar(ctx, pieces) {
   });
   const standH = isRound ? 0 : Math.min(0.7, cw * 0.32); // レギュラーの台衿の高さ
   const foldLine = isRound ? null : inner.map((p, i) => outerAt(i, standH));
+  /* レギュラーの前端は斜めに切って襟先を作る（2026-12-16 ユーザー指摘
+     「あきが足りない」）。前端を帯と直角に切ると、左右の前端が前中心で
+     ほぼ平行に合って開きがほぼ0°になり、レギュラーカラーらしくならない
+     （標準は開き75〜90°・襟先70〜75mm。人間用ワイシャツの定義）。
+     台衿の前端は直角のまま、折り線の前端から外側の線を後ろへずらした
+     点（襟先）へ斜めにつなぐ。ずらし量は、前端の辺が垂線から40°
+     （開き約80°）傾く量にする。襟先の長さはその斜辺の長さ。 */
+  let outline = [...inner, ...[...outer].reverse()];
+  let pointLen = null, opening = null;
+  if (!isRound) {
+    const leafW = cw - standH;
+    const shift = Math.min(leafW * Math.tan((40 * Math.PI) / 180), totalLen * 0.3);
+    // 外側の線の前端から shift だけ後ろの点が襟先
+    let acc = 0, tip = outer[outer.length - 1], keep = outer.length - 1;
+    for (let i = outer.length - 1; i > 0; i--) {
+      const segLen = Math.hypot(outer[i].x - outer[i - 1].x, outer[i].y - outer[i - 1].y);
+      if (acc + segLen >= shift) {
+        const t = (shift - acc) / segLen;
+        tip = { x: outer[i].x + (outer[i - 1].x - outer[i].x) * t, y: outer[i].y + (outer[i - 1].y - outer[i].y) * t };
+        keep = i - 1;
+        break;
+      }
+      acc += segLen;
+    }
+    const foldFront = foldLine[foldLine.length - 1];
+    outline = [...inner, foldFront, tip, ...outer.slice(0, keep + 1).reverse()];
+    pointLen = Math.hypot(tip.x - foldFront.x, tip.y - foldFront.y);
+    opening = 2 * Math.atan2(shift, leafW) * 180 / Math.PI; // 開き角度の目安（平面近似）
+  }
   const mkCollar = (name, tf) => {
-    const pts = [...inner, ...[...outer].reverse()].map(tf);
+    const pts = outline.map(tf);
     const piece = {
       id: "collar", name, count: "1枚",
       pts, fill: "#ffffff",
@@ -428,7 +499,7 @@ function addCollar(ctx, pieces) {
         seam("neck", inner.map(tf)),
         seam("back", [tf(outer[0]), tf(inner[0])]), // 背中心の端（身頃の開きと続く）
       ],
-      notches: [tf(inner[half])], // 衿ぐり端（肩の位置）の目安
+      notches: [tf(inner[notchIdx])], // 衿ぐり端（肩の位置）の目安
     };
     if (foldLine) { // レギュラーカラーの折り線（台衿と上衿の境目）を破線ガイドで
       const fl = foldLine.map(tf);
@@ -448,7 +519,7 @@ function addCollar(ctx, pieces) {
   const left = mkCollar("衿（左）", reflect);
   left.pts.reverse(); // 鏡像で巻き方向が逆になるので戻す
   pieces.push(left);
-  return { type: o.collar, width: cw, innerLen: totalLen, stand: standH };
+  return { type: o.collar, width: cw, innerLen: totalLen, stand: standH, pointLen, opening };
 }
 
 /* ---------- 着物（前で重ねて留める） ----------
@@ -635,20 +706,8 @@ function buildKimono(ctx) {
     seam("side", sideCurvePts(1)),
     seam("back", [{ x: cx, y: arcDepthK }, { x: cx, y: L }]),
   ];
-  /* 肩ダーツ（2026-12-09 ユーザー提案）: 型紙はこれ以上狭くできないので、
-     肩の折り線の全長を底辺にして、前後にダーツを取って縫うときに
-     肩の幅とふくらみを取る。型紙の寸法・縫い目の長さは変えない。 */
-  const dartDepth = clamp(foldLen * 2.2, 1.0, 2.5);
-  const dartMidX = (NPb.x + SCx) / 2;
   const bodyGuides = [
     { x1: NPb.x, y1: 0, x2: SCx, y2: 0 }, // 肩の折り線
-    // 肩ダーツ（前後）: 脚2本＋中心線
-    { x1: NPb.x, y1: 0, x2: dartMidX, y2: -dartDepth },
-    { x1: SCx, y1: 0, x2: dartMidX, y2: -dartDepth },
-    { x1: dartMidX, y1: 0, x2: dartMidX, y2: -dartDepth },
-    { x1: NPb.x, y1: 0, x2: dartMidX, y2: dartDepth },
-    { x1: SCx, y1: 0, x2: dartMidX, y2: dartDepth },
-    { x1: dartMidX, y1: 0, x2: dartMidX, y2: dartDepth },
     ...[0, HALF_TUCK, TUCK].map((d) => { const gx = SCx - (okumiX + d); return { x1: gx, y1: -yA, x2: gx, y2: -L }; }), // おくみのつまみ位置（真ん中が山）
   ];
   const bodyNotches = [Mf(tapePt), { x: Wb + sideOffAttach, y: -AH }, { x: Wb + sideOffAttach, y: AH }];
@@ -721,7 +780,7 @@ function buildKimono(ctx) {
     guides: [{ x1: 0, y1: cwK, x2: Lh, y2: cwK }], // 太さ方向の折り線
     fold: { from: { x: 0, y: 0 }, to: { x: 0, y: 2 * cwK } }, // 後ろ中心が輪
   });
-  const kimonoInfo = { yuki, sleeveLength: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: foldLen, neckArc: backArcLen, diagLen, flare: flareK, inset: insetK, bow: bowK, dartDepth, shape: standing ? "standing" : "sitting" };
+  const kimonoInfo = { yuki, sleeveLength: sw, sleeveDrop: sd, attach: AHs, collarLen: Lc, collarWidth: cwK, tuck: TUCK, okumiWidth: okumiW, collarEndExtra, hemAllowance: hemAllow, shoulder: foldLen, neckArc: backArcLen, diagLen, flare: flareK, inset: insetK, bow: bowK, shape: standing ? "standing" : "sitting" };
   return { pieces, kimonoInfo };
 }
 
@@ -843,6 +902,7 @@ function computePattern(input = {}) {
     p.cutPts = sa > 0 ? (p.edgeAllow ? offsetPolygonVar(p.pts, p.edgeAllow) : offsetPolygon(p.pts, sa)) : null;
     // 輪（折り）の辺は縫い代を付けない: 折り線上の裁ち切り点を正しい位置に戻す
     if (p.cutPts && p.foldFix) for (const f of p.foldFix) p.cutPts[f.i] = f.pt;
+    if (p.cutPts) p.cutPts = removeLoops(p.cutPts);
     // 縫い代を多めに取った辺には、通常の縫い代（二つ折り用）の裁ち切り線も併記する
     if (p.cutPts && p.edgeAllow) {
       const uni = offsetPolygon(p.pts, sa);
