@@ -86,15 +86,33 @@
     return s;
   }
 
-  /** パーツを横に並べたレイアウト（単位cm） */
+  /** パーツのレイアウト（単位cm）。全部横に並べると横長になって画面で
+   *  小さく表示されるため、行幅を変えて棚詰めを試し、全体の縦横比が
+   *  画面に収まりやすい（横:縦 ≈ 1.05〜1.8）中で面積が小さいものを選ぶ
+   *  （2026-12-16 ユーザー指摘）。パーツの並び順は変えない。 */
   function layout(r) {
-    let x = 0, h = 0;
-    const pos = r.pieces.map((p) => {
-      const it = { p, tx: x - p.bb.x0, ty: -p.bb.y0 };
-      x += p.bb.w + 1.2; h = Math.max(h, p.bb.h);
-      return it;
-    });
-    return { pos, w: x - 1.2, h };
+    const gap = 1.2;
+    const totalW = r.pieces.reduce((s, p) => s + p.bb.w + gap, 0) - gap;
+    const maxW = Math.max(...r.pieces.map((p) => p.bb.w));
+    const pack = (rowW) => {
+      let x = 0, y = 0, rowH = 0, w = 0;
+      const pos = r.pieces.map((p) => {
+        if (x > 0 && x + p.bb.w > rowW) { x = 0; y += rowH + gap; rowH = 0; }
+        const it = { p, tx: x - p.bb.x0, ty: y - p.bb.y0 };
+        x += p.bb.w + gap; rowH = Math.max(rowH, p.bb.h); w = Math.max(w, x - gap);
+        return it;
+      });
+      return { pos, w, h: y + rowH };
+    };
+    let best = null;
+    for (let rowW = maxW; rowW <= totalW; rowW += 0.5) {
+      const lay = pack(rowW);
+      const aspect = lay.w / lay.h;
+      const penalty = aspect > 1.8 ? aspect / 1.8 : aspect < 1.05 ? 1.05 / aspect : 1;
+      const score = lay.w * lay.h * penalty;
+      if (!best || score < best.score) best = { ...lay, score };
+    }
+    return best;
   }
 
   function fullSvg(r, realSize) {
