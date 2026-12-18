@@ -71,7 +71,8 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
-server.listen(port, () => {
+// 自分のPCからだけ開けるよう localhost に限定する（LAN内の他端末からは届かない）
+server.listen(port, "127.0.0.1", () => {
   console.log(`Serving ${root}`);
   console.log(`Open http://localhost:${port}/  (stop: Ctrl+C)`);
 });
